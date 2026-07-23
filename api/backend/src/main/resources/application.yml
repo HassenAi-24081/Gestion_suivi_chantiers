@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: suivi-chantiers-api
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/suivi_chantiers
+    username: ${DB_USERNAME:suivi_chantiers}
+    password: ${DB_PASSWORD:changeme}
+
+  jpa:
+    hibernate:
+      # 'validate' en production — laisser Flyway/Liquibase gérer le schéma.
+      # 'update' est pratique en développement local uniquement.
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:changeme-in-production}
+    expiration-minutes: 60
+    refresh-expiration-days: 30

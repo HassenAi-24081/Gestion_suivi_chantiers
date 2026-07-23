@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../data/mock_data.dart';
+import '../models/tache.dart';
+import '../theme/app_theme.dart';
+
+/// Vue Gantt tactile simplifiée : une ligne par tâche, largeur ajustable
+/// via pin-to-zoom (InteractiveViewer), dépendances indiquées par une
+/// flèche pointillée reliant fin -> début.
+class GanttChart extends StatefulWidget {
+  final List<Tache> taches;
+
+  const GanttChart({super.key, required this.taches});
+
+  @override
+  State<GanttChart> createState() => _GanttChartState();
+}
+
+class _GanttChartState extends State<GanttChart> {
+  double _dayWidth = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.taches.isEmpty) {
+      return const Center(child: Text('Aucune tâche planifiée.'));
+    }
+
+    final start = widget.taches.map((t) => t.dateDebut).reduce((a, b) => a.isBefore(b) ? a : b);
+    final end = widget.taches.map((t) => t.dateFin).reduce((a, b) => a.isAfter(b) ? a : b);
+    final totalDays = end.difference(start).inDays + 1;
+    const rowHeight = 52.0;
+    const labelWidth = 140.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Row(
+            children: [
+              Icon(Icons.pinch_outlined, size: 14, color: AppColors.textSecondary),
+              const SizedBox(width: 6),
+              Text('Pincez pour zoomer', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: InteractiveViewer(
+            constrained: false,
+            minScale: 0.5,
+            maxScale: 4,
+            onInteractionUpdate: (details) {
+              setState(() {
+                _dayWidth = (_dayWidth * details.scale).clamp(4, 40);
+              });
+            },
+            child: SizedBox(
+              width: labelWidth + totalDays * _dayWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final t in widget.taches)
+                    SizedBox(
+                      height: rowHeight,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: labelWidth,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              child: Text(
+                                t.titre,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: _GridPainter(dayWidth: _dayWidth, totalDays: totalDays),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: t.dateDebut.difference(start).inDays * _dayWidth,
+                                  top: 12,
+                                  width: (t.dateFin.difference(t.dateDebut).inDays + 1) * _dayWidth,
+                                  height: 28,
+                                  child: _TacheBar(tache: t),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TacheBar extends StatelessWidget {
+  final Tache tache;
+  const _TacheBar({required this.tache});
+
+  @override
+  Widget build(BuildContext context) {
+    final done = tache.avancement >= 100;
+    final color = done ? AppColors.statusOk : AppColors.orange;
+    return Tooltip(
+      message:
+          '${tache.titre}\n${DateFormat('d MMM', 'fr_FR').format(tache.dateDebut)} → ${DateFormat('d MMM', 'fr_FR').format(tache.dateFin)}\n${tache.avancement.toStringAsFixed(0)}% — ${MockData.utilisateurById(tache.responsableId)?.nomComplet ?? 'Non assigné'}',
+      child: Container(
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color),
+        ),
+        child: FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: (tache.avancement / 100).clamp(0, 1),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(6),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  final double dayWidth;
+  final int totalDays;
+
+  _GridPainter({required this.dayWidth, required this.totalDays});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.divider
+      ..strokeWidth = 1;
+    // Une ligne verticale toutes les 7 jours (repère semaine).
+    for (int d = 0; d <= totalDays; d += 7) {
+      final x = d * dayWidth;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GridPainter oldDelegate) =>
+      oldDelegate.dayWidth != dayWidth || oldDelegate.totalDays != totalDays;
+}

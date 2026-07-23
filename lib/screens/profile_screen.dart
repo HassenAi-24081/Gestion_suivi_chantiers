@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+import '../data/mock_data.dart';
+import '../logic/regles_metier.dart';
+import '../models/utilisateur.dart';
+import '../theme/app_theme.dart';
+import 'auth/login_screen.dart';
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = MockData.utilisateurCourant;
+    final chantiers = MockData.chantiers.where((c) => user.chantiersAssignes.contains(c.id)).toList();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mon profil')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Center(
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 40,
+                  backgroundColor: AppColors.orange,
+                  child: Text(
+                    user.initiales,
+                    style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(user.nomComplet, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.orangeLight,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    user.role.label,
+                    style: const TextStyle(color: AppColors.orange, fontWeight: FontWeight.w600, fontSize: 12.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: [
+                  _infoTile(Icons.mail_outline, 'E-mail', user.email.isEmpty ? '—' : user.email),
+                  const Divider(height: 1, indent: 56),
+                  _infoTile(Icons.phone_outlined, 'Téléphone', user.telephone.isEmpty ? '—' : user.telephone),
+                  const Divider(height: 1, indent: 56),
+                  _infoTile(Icons.apartment_outlined, 'Chantiers assignés', '${chantiers.length}'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Padding(
+            padding: EdgeInsets.only(left: 4, bottom: 8),
+            child: Text('Mes chantiers', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          ),
+          ...chantiers.map(
+            (c) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: Container(
+                  width: 10,
+                  height: 10,
+                  margin: const EdgeInsets.only(top: 4),
+                  decoration: BoxDecoration(color: ReglesMetier.indicateurSante(c).color, shape: BoxShape.circle),
+                ),
+                title: Text(c.nom, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                subtitle: Text(c.adresse, style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined, color: AppColors.navy),
+                  title: const Text('Modifier mes informations'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Édition du profil à venir.')),
+                    );
+                  },
+                ),
+                const Divider(height: 1, indent: 56),
+                ListTile(
+                  leading: const Icon(Icons.notifications_outlined, color: AppColors.navy),
+                  title: const Text('Préférences de notification'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Préférences à venir.')),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.logout_rounded, color: AppColors.statusDanger),
+              label: const Text('Se déconnecter', style: TextStyle(color: AppColors.statusDanger)),
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.statusDanger)),
+              onPressed: () {
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoTile(IconData icon, String label, String value) {
+    return ListTile(
+      leading: Icon(icon, color: AppColors.navy),
+      title: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      subtitle: Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+    );
+  }
+}
