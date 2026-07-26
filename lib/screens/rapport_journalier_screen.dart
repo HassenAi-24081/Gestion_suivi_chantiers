@@ -201,8 +201,8 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
               Container(
                 height: 180,
                 decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppColors.radiusMd),
                   border: Border.all(color: AppColors.divider),
                 ),
                 child: GestureDetector(

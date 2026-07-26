@@ -7,6 +7,8 @@ import '../widgets/sync_banner.dart';
 import 'chantier_detail_screen.dart';
 import 'dashboard_screen.dart';
 import 'profile_screen.dart';
+import 'taches_screen.dart';
+import 'alertes_screen.dart';
 
 class AccueilScreen extends StatefulWidget {
   const AccueilScreen({super.key});
@@ -24,11 +26,26 @@ class _AccueilScreenState extends State<AccueilScreen> {
     final chantiers = MockData.chantiers;
     final user = MockData.utilisateurCourant;
 
-    final body = _navIndex == 0 ? _buildAccueil(chantiers) : const DashboardScreen();
+    final titres = ['Mes chantiers', 'Tâches', 'Alertes', 'Dashboard'];
+    final Widget body = switch (_navIndex) {
+      0 => _buildAccueil(chantiers),
+      1 => const TachesScreen(),
+      2 => const AlertesScreen(),
+      _ => const DashboardScreen(),
+    };
+    final estEcranAvecPropreAppBar = _navIndex == 1 || _navIndex == 2;
+
+    if (estEcranAvecPropreAppBar) {
+      // Tâches et Alertes gèrent déjà leur propre AppBar (titre + actions).
+      return Scaffold(
+        body: body,
+        bottomNavigationBar: _buildBottomNav(),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_navIndex == 0 ? 'Mes chantiers' : 'Dashboard'),
+        title: Text(titres[_navIndex]),
         actions: [
           if (_navIndex == 0)
             IconButton(
@@ -55,14 +72,29 @@ class _AccueilScreenState extends State<AccueilScreen> {
         ],
       ),
       body: body,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _navIndex,
-        onTap: (i) => setState(() => _navIndex = i),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Chantiers'),
-          BottomNavigationBarItem(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
-        ],
-      ),
+      bottomNavigationBar: _buildBottomNav(),
+    );
+  }
+
+  Widget _buildBottomNav() {
+    final alertesNonLues = MockData.alertesNonLues().length;
+    return BottomNavigationBar(
+      currentIndex: _navIndex,
+      onTap: (i) => setState(() => _navIndex = i),
+      items: [
+        const BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Chantiers'),
+        const BottomNavigationBarItem(icon: Icon(Icons.checklist_rounded), label: 'Tâches'),
+        BottomNavigationBarItem(
+          icon: Badge(
+            label: Text('$alertesNonLues'),
+            isLabelVisible: alertesNonLues > 0,
+            backgroundColor: AppColors.statusDanger,
+            child: const Icon(Icons.notifications_outlined),
+          ),
+          label: 'Alertes',
+        ),
+        const BottomNavigationBarItem(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
+      ],
     );
   }
 

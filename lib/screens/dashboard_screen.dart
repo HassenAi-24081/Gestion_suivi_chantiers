@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/s_curve_chart.dart';
 import 'chantier_detail_screen.dart';
+import 'alertes_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -63,6 +64,9 @@ class DashboardScreen extends StatelessWidget {
                 '$alertesActives',
                 Icons.notifications_active_outlined,
                 AppColors.statusDanger,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const AlertesScreen()),
+                ),
               ),
             ),
           ],
@@ -142,19 +146,30 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _kpiCard(String label, String value, IconData icon, Color color) {
+  Widget _kpiCard(String label, String value, IconData icon, Color color, {VoidCallback? onTap}) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(height: 10),
-            Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
-          ],
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(icon, color: color, size: 20),
+                  if (onTap != null)
+                    const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.textSecondary),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+            ],
+          ),
         ),
       ),
     );

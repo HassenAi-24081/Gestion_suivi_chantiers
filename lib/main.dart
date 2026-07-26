@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'screens/auth/login_screen.dart';
+import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -20,7 +20,7 @@ class SuiviChantiersApp extends StatelessWidget {
       theme: AppTheme.light,
       // locale: const Locale('fr', 'FR'),
       // supportedLocales: const [Locale('fr', 'FR')],
-      home: const LoginScreen(),
+      home: const SplashScreen(),
     );
   }
 }

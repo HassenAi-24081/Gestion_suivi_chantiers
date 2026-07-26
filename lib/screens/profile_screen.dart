@@ -4,6 +4,8 @@ import '../logic/regles_metier.dart';
 import '../models/utilisateur.dart';
 import '../theme/app_theme.dart';
 import 'auth/login_screen.dart';
+import 'parametres_screen.dart';
+import 'utilisateurs_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -106,6 +108,26 @@ class ProfileScreen extends StatelessWidget {
                     );
                   },
                 ),
+                const Divider(height: 1, indent: 56),
+                ListTile(
+                  leading: const Icon(Icons.settings_outlined, color: AppColors.navy),
+                  title: const Text('Paramètres'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ParametresScreen()),
+                  ),
+                ),
+                if (user.role != RoleUtilisateur.client) ...[
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: const Icon(Icons.group_outlined, color: AppColors.navy),
+                    title: const Text('Gérer les utilisateurs'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const UtilisateursScreen()),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

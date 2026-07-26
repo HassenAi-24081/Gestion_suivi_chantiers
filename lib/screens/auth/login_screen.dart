@@ -3,6 +3,10 @@ import '../../theme/app_theme.dart';
 import '../accueil_screen.dart';
 import 'register_screen.dart';
 
+/// Écran de connexion — reproduit fidèlement la maquette « 1 · Connexion » :
+/// fond blanc, logo dans un carré arrondi bleu marine, champs à libellé
+/// discret au-dessus d'un champ gris clair, bouton plein pilule, séparateur
+/// « ou » et mention de connexion sécurisée en pied de page.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -40,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.navy,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -49,103 +53,144 @@ class _LoginScreenState extends State<LoginScreen> {
               key: _formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 24),
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: AppColors.orange,
-                      borderRadius: BorderRadius.circular(20),
+                  Center(
+                    child: Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: AppColors.navy,
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: const Icon(Icons.home_work_outlined, color: Colors.white, size: 36),
                     ),
-                    child: const Icon(Icons.construction_rounded, color: Colors.white, size: 36),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   const Text(
                     'Suivi des Chantiers',
-                    style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    'Suivi en temps réel de vos projets de construction',
+                  const Text(
+                    'Suivi de chantiers en temps réel',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 13),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
                   ),
                   const SizedBox(height: 36),
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(20),
+
+                  _fieldLabel('E-mail ou téléphone'),
+                  TextFormField(
+                    controller: _identifiantController,
+                    keyboardType: TextInputType.emailAddress,
+                    style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                      hintText: 'conducteur@btpmauritanie.mr',
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Connexion', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 18),
-                        TextFormField(
-                          controller: _identifiantController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: 'E-mail ou téléphone',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          validator: (v) =>
-                              (v == null || v.trim().isEmpty) ? 'Veuillez saisir votre identifiant' : null,
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Veuillez saisir votre identifiant' : null,
+                  ),
+                  const SizedBox(height: 16),
+
+                  _fieldLabel('Mot de passe'),
+                  TextFormField(
+                    controller: _motDePasseController,
+                    obscureText: !_motDePasseVisible,
+                    style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _motDePasseVisible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          size: 20,
                         ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _motDePasseController,
-                          obscureText: !_motDePasseVisible,
-                          decoration: InputDecoration(
-                            labelText: 'Mot de passe',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              icon: Icon(_motDePasseVisible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                              onPressed: () => setState(() => _motDePasseVisible = !_motDePasseVisible),
-                            ),
-                          ),
-                          validator: (v) =>
-                              (v == null || v.isEmpty) ? 'Veuillez saisir votre mot de passe' : null,
+                        onPressed: () => setState(() => _motDePasseVisible = !_motDePasseVisible),
+                      ),
+                    ),
+                    validator: (v) =>
+                        (v == null || v.isEmpty) ? 'Veuillez saisir votre mot de passe' : null,
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Réinitialisation du mot de passe à venir.')),
-                              );
-                            },
-                            child: const Text('Mot de passe oublié ?'),
-                          ),
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Réinitialisation du mot de passe à venir.')),
+                          );
+                        },
+                        child: const Text('Mot de passe oublié ?'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  ElevatedButton(
+                    onPressed: _chargement ? null : _seConnecter,
+                    child: _chargement
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                          )
+                        : const Text('Se connecter'),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 22),
+                    child: Row(
+                      children: const [
+                        Expanded(child: Divider(color: AppColors.divider)),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: Text('ou', style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
                         ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _chargement ? null : _seConnecter,
-                            child: _chargement
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
-                                  )
-                                : const Text('Se connecter'),
-                          ),
-                        ),
+                        Expanded(child: Divider(color: AppColors.divider)),
                       ],
                     ),
                   ),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(Icons.verified_user_outlined, size: 14, color: AppColors.statusOk),
+                      SizedBox(width: 6),
+                      Text(
+                        'Connexion sécurisée',
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 20),
+
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('Pas encore de compte ?', style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
+                      const Text(
+                        'Pas encore de compte ?',
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                      ),
                       TextButton(
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const RegisterScreen()),
                         ),
-                        child: const Text('Créer un compte', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700)),
+                        child: const Text(
+                          'Créer un compte',
+                          style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700, fontSize: 12.5),
+                        ),
                       ),
                     ],
                   ),
@@ -158,4 +203,17 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+
+  Widget _fieldLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6, left: 2),
+        child: Text(
+          text.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textSecondary,
+            letterSpacing: 0.3,
+          ),
+        ),
+      );
 }

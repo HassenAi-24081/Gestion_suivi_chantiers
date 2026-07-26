@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../../models/utilisateur.dart';
 import '../../theme/app_theme.dart';
 
+/// Écran de création de compte — même langage visuel que l'écran de
+/// connexion : libellés discrets en majuscules au-dessus de champs gris
+/// clair, bouton plein en pilule.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -49,6 +52,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Créer un compte')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -62,78 +66,73 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 24),
+
+              _fieldLabel('Nom complet'),
               TextFormField(
                 controller: _nomController,
-                decoration: const InputDecoration(
-                  labelText: 'Nom complet',
-                  prefixIcon: Icon(Icons.badge_outlined),
-                ),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.badge_outlined, size: 20)),
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Veuillez saisir votre nom' : null,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+
+              _fieldLabel('E-mail'),
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'E-mail',
-                  prefixIcon: Icon(Icons.mail_outline),
-                ),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.mail_outline_rounded, size: 20)),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return 'Veuillez saisir votre e-mail';
                   if (!v.contains('@')) return 'E-mail invalide';
                   return null;
                 },
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+
+              _fieldLabel('Téléphone'),
               TextFormField(
                 controller: _telephoneController,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Téléphone',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                ),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.phone_outlined, size: 20)),
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Veuillez saisir votre téléphone' : null,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+
+              _fieldLabel('Rôle'),
               DropdownButtonFormField<RoleUtilisateur>(
                 value: _role,
-                decoration: const InputDecoration(
-                  labelText: 'Rôle',
-                  prefixIcon: Icon(Icons.work_outline),
-                ),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.work_outline_rounded, size: 20)),
                 items: RoleUtilisateur.values
                     .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
                     .toList(),
                 onChanged: (v) => setState(() => _role = v ?? _role),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+
+              _fieldLabel('Mot de passe'),
               TextFormField(
                 controller: _motDePasseController,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Mot de passe',
-                  prefixIcon: Icon(Icons.lock_outline),
-                ),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.lock_outline_rounded, size: 20)),
                 validator: (v) {
                   if (v == null || v.isEmpty) return 'Veuillez saisir un mot de passe';
                   if (v.length < 6) return 'Au moins 6 caractères';
                   return null;
                 },
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+
+              _fieldLabel('Confirmer le mot de passe'),
               TextFormField(
                 controller: _confirmationController,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Confirmer le mot de passe',
-                  prefixIcon: Icon(Icons.lock_outline),
-                ),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.lock_outline_rounded, size: 20)),
                 validator: (v) {
                   if (v != _motDePasseController.text) return 'Les mots de passe ne correspondent pas';
                   return null;
                 },
               ),
               const SizedBox(height: 28),
+
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -154,4 +153,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
   }
+
+  Widget _fieldLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6, left: 2),
+        child: Text(
+          text.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textSecondary,
+            letterSpacing: 0.3,
+          ),
+        ),
+      );
 }

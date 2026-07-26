@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+/// Reproduit le composant `.chip` des maquettes : fond clair (--success-l /
+/// --secondary-l / --danger-l), texte foncé, pastille ronde, forme pilule.
 class StatusBadge extends StatelessWidget {
   final Indicateur indicateur;
   final bool compact;
@@ -17,26 +19,26 @@ class StatusBadge extends StatelessWidget {
       );
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: indicateur.color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        color: indicateur.lightBackground,
+        borderRadius: BorderRadius.circular(AppColors.radiusPill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: indicateur.color, shape: BoxShape.circle),
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: indicateur.textColor, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
           Text(
             indicateur.label,
             style: TextStyle(
-              color: indicateur.color,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
+              color: indicateur.textColor,
+              fontWeight: FontWeight.w700,
+              fontSize: 11,
             ),
           ),
         ],
