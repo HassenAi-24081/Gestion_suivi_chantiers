@@ -29,6 +29,7 @@ class _GaleriePhotosScreenState extends State<GaleriePhotosScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          //
           child: Row(
             children: [
               Expanded(
