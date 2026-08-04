@@ -18,17 +18,46 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
   final _searchController = TextEditingController();
   String _query = '';
 
+  bool _chargement = true;
+  String? _erreur;
+  List<Utilisateur> _tous = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    setState(() {
+      _chargement = true;
+      _erreur = null;
+    });
+    try {
+      final utilisateurs = await ApiService.fetchUtilisateurs();
+      if (!mounted) return;
+      setState(() {
+        _tous = utilisateurs;
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = e is ApiException ? e.message : 'Impossible de charger les utilisateurs.';
+        _chargement = false;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
-
-    //n
   }
 
   @override
   Widget build(BuildContext context) {
-    final tous = MockData.utilisateurs;
+    final tous = _tous;
     final utilisateurs = _query.isEmpty
         ? tous
         : tous
@@ -74,9 +103,27 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
             ),
           ),
           Expanded(
-            child: utilisateurs.isEmpty
-                ? const Center(child: Text('Aucun utilisateur trouvé.'))
-                : ListView.separated(
+            child: _chargement
+                ? const Center(child: CircularProgressIndicator())
+                : _erreur != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+                              const SizedBox(height: 16),
+                              ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
+                            ],
+                          ),
+                        ),
+                      )
+                    : utilisateurs.isEmpty
+                        ? const Center(child: Text('Aucun utilisateur trouvé.'))
+                        : RefreshIndicator(
+                            onRefresh: _charger,
+                            child: ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: utilisateurs.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
@@ -131,6 +178,7 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
                       );
                     },
                   ),
+                          ),
           ),
         ],
       ),

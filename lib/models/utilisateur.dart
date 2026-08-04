@@ -44,5 +44,29 @@ class Utilisateur {
     required this.dateCreation,
   });
 
+  factory Utilisateur.fromJson(Map<String, dynamic> json) {
+    return Utilisateur(
+      id: json['id'] as String,
+      nom: json['nom'] as String,
+      prenom: json['prenom'] as String? ?? '',
+      role: RoleUtilisateur.values.byName(json['role'] as String),
+      chantiersAssignes: List<String>.from(json['chantiersAssignes'] ?? []),
+      initiales: json['initiales'] as String,
+      email: json['email'] as String? ?? '',
+      telephone: json['telephone'] as String? ?? '',
+      actif: json['actif'] as bool? ?? true,
+      dateCreation: DateTime.parse(json['dateCreation'] as String),
+    );
+  }
+
+  Map<String, dynamic> toRequestJson() => {
+        'nom': nom,
+        'prenom': prenom,
+        'email': email,
+        'telephone': telephone,
+        'role': role.name,
+        'actif': actif,
+      };
+
   String get nomComplet => prenom.isEmpty ? nom : '$prenom $nom';
 }

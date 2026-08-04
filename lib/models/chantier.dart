@@ -38,4 +38,36 @@ class Chantier {
     this.seuilAlerteBudget = 0.80,
     this.toleranceRetard = 5,
   });
+
+  factory Chantier.fromJson(Map<String, dynamic> json) {
+    return Chantier(
+      id: json['id'] as String,
+      nom: json['nom'] as String,
+      description: json['description'] as String? ?? '',
+      adresse: json['adresse'] as String,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      dateDebut: DateTime.parse(json['dateDebut'] as String),
+      dateFin: DateTime.parse(json['dateFin'] as String),
+      budget: (json['budget'] as num).toDouble(),
+      statut: ChantierStatut.values.byName(json['statut'] as String),
+      seuilAlerteBudget: (json['seuilAlerteBudget'] as num?)?.toDouble() ?? 0.80,
+      toleranceRetard: (json['toleranceRetard'] as num?)?.toDouble() ?? 5,
+    );
+  }
+
+  Map<String, dynamic> toRequestJson({List<String>? equipeIds}) => {
+        'nom': nom,
+        'description': description,
+        'adresse': adresse,
+        'latitude': latitude,
+        'longitude': longitude,
+        'dateDebut': dateDebut.toIso8601String().split('T').first,
+        'dateFin': dateFin.toIso8601String().split('T').first,
+        'budget': budget,
+        'statut': statut.name,
+        'seuilAlerteBudget': seuilAlerteBudget,
+        'toleranceRetard': toleranceRetard,
+        if (equipeIds != null) 'equipeIds': equipeIds,
+      };
 }

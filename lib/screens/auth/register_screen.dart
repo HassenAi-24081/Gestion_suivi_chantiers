@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../data/mock_data.dart';
 import '../../models/utilisateur.dart';
 import '../../theme/app_theme.dart';
 
@@ -35,18 +36,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _creerCompte() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _chargement = true);
-    // Emplacement pour l'appel API réel (POST /auth/register) une fois le
-    // backend Spring Boot branché — voir backend/README.md.
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() => _chargement = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Compte créé. Vous pouvez maintenant vous connecter.'),
-        backgroundColor: AppColors.statusOk,
-      ),
-    );
-    Navigator.of(context).pop();
+    try {
+      await ApiService.register(
+        nom: _nomController.text.trim(),
+        email: _emailController.text.trim(),
+        telephone: _telephoneController.text.trim(),
+        motDePasse: _motDePasseController.text,
+        role: _role,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Compte créé. Vous pouvez maintenant vous connecter.'),
+          backgroundColor: AppColors.statusOk,
+        ),
+      );
+      Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.statusDanger),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de contacter le serveur. Vérifiez votre connexion.'),
+          backgroundColor: AppColors.statusDanger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _chargement = false);
+    }
   }
 
   @override

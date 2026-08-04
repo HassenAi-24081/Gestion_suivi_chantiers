@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../data/mock_data.dart';
 import '../models/tache.dart';
+import '../models/utilisateur.dart';
 import '../theme/app_theme.dart';
 
 /// Vue Gantt tactile simplifiée : une ligne par tâche, largeur ajustable
@@ -10,7 +10,12 @@ import '../theme/app_theme.dart';
 class GanttChart extends StatefulWidget {
   final List<Tache> taches;
 
-  const GanttChart({super.key, required this.taches});
+  /// Utilisateurs déjà chargés par l'écran parent, indexés par id — évite
+  /// un appel réseau par tâche pour résoudre le nom du responsable dans
+  /// l'infobulle.
+  final Map<String, Utilisateur> utilisateursParId;
+
+  const GanttChart({super.key, required this.taches, this.utilisateursParId = const {}});
 
   @override
   State<GanttChart> createState() => _GanttChartState();
@@ -89,7 +94,7 @@ class _GanttChartState extends State<GanttChart> {
                                   top: 12,
                                   width: (t.dateFin.difference(t.dateDebut).inDays + 1) * _dayWidth,
                                   height: 28,
-                                  child: _TacheBar(tache: t),
+                                  child: _TacheBar(tache: t, utilisateursParId: widget.utilisateursParId),
                                 ),
                               ],
                             ),
@@ -109,15 +114,17 @@ class _GanttChartState extends State<GanttChart> {
 
 class _TacheBar extends StatelessWidget {
   final Tache tache;
-  const _TacheBar({required this.tache});
+  final Map<String, Utilisateur> utilisateursParId;
+  const _TacheBar({required this.tache, this.utilisateursParId = const {}});
 
   @override
   Widget build(BuildContext context) {
     final done = tache.avancement >= 100;
     final color = done ? AppColors.statusOk : AppColors.orange;
+    final responsable = utilisateursParId[tache.responsableId]?.nomComplet ?? 'Non assigné';
     return Tooltip(
       message:
-          '${tache.titre}\n${DateFormat('d MMM', 'fr_FR').format(tache.dateDebut)} → ${DateFormat('d MMM', 'fr_FR').format(tache.dateFin)}\n${tache.avancement.toStringAsFixed(0)}% — ${MockData.utilisateurById(tache.responsableId)?.nomComplet ?? 'Non assigné'}',
+          '${tache.titre}\n${DateFormat('d MMM', 'fr_FR').format(tache.dateDebut)} → ${DateFormat('d MMM', 'fr_FR').format(tache.dateFin)}\n${tache.avancement.toStringAsFixed(0)}% — $responsable',
       child: Container(
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.18),

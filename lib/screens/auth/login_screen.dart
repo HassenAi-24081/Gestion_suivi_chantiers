@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../data/mock_data.dart';
 import '../../theme/app_theme.dart';
 import '../accueil_screen.dart';
 import 'register_screen.dart';
@@ -31,14 +32,31 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _seConnecter() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _chargement = true);
-    // Emplacement pour l'appel API réel (POST /auth/login) une fois le
-    // backend Spring Boot branché — voir backend/README.md.
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() => _chargement = false);
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const AccueilScreen()),
-    );
+    try {
+      await ApiService.login(
+        _identifiantController.text.trim(),
+        _motDePasseController.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const AccueilScreen()),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.statusDanger),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de contacter le serveur. Vérifiez votre connexion.'),
+          backgroundColor: AppColors.statusDanger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _chargement = false);
+    }
   }
 
   @override

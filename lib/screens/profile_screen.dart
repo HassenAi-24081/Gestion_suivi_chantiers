@@ -1,19 +1,63 @@
 import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
-import '../logic/regles_metier.dart';
+import '../models/chantier.dart';
+import '../models/chantier_indicateurs.dart';
 import '../models/utilisateur.dart';
 import '../theme/app_theme.dart';
 import 'auth/login_screen.dart';
 import 'parametres_screen.dart';
 import 'utilisateurs_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _chargement = true;
+  List<Chantier> _chantiers = [];
+  Map<String, ChantierIndicateurs> _indicateurs = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    final user = ApiService.utilisateurCourant;
+    if (user == null) {
+      setState(() => _chargement = false);
+      return;
+    }
+    try {
+      final tous = await ApiService.fetchChantiers();
+      final chantiers = tous.where((c) => user.chantiersAssignes.contains(c.id)).toList();
+      final indicateurs = await ApiService.fetchIndicateursPourChantiers(chantiers);
+      if (!mounted) return;
+      setState(() {
+        _chantiers = chantiers;
+        _indicateurs = indicateurs;
+        _chargement = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _chargement = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final user = MockData.utilisateurCourant;
-    final chantiers = MockData.chantiers.where((c) => user.chantiersAssignes.contains(c.id)).toList();
+    final user = ApiService.utilisateurCourant;
+
+    if (user == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Mon profil')),
+        body: const Center(child: Text('Non connecté.')),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mon profil')),
@@ -58,7 +102,7 @@ class ProfileScreen extends StatelessWidget {
                   const Divider(height: 1, indent: 56),
                   _infoTile(Icons.phone_outlined, 'Téléphone', user.telephone.isEmpty ? '—' : user.telephone),
                   const Divider(height: 1, indent: 56),
-                  _infoTile(Icons.apartment_outlined, 'Chantiers assignés', '${chantiers.length}'),
+                  _infoTile(Icons.apartment_outlined, 'Chantiers assignés', '${user.chantiersAssignes.length}'),
                 ],
               ),
             ),
@@ -68,21 +112,35 @@ class ProfileScreen extends StatelessWidget {
             padding: EdgeInsets.only(left: 4, bottom: 8),
             child: Text('Mes chantiers', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           ),
-          ...chantiers.map(
-            (c) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: Container(
-                  width: 10,
-                  height: 10,
-                  margin: const EdgeInsets.only(top: 4),
-                  decoration: BoxDecoration(color: ReglesMetier.indicateurSante(c).color, shape: BoxShape.circle),
+          if (_chargement)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_chantiers.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('Aucun chantier assigné.', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+            )
+          else
+            ..._chantiers.map(
+              (c) => Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: Container(
+                    width: 10,
+                    height: 10,
+                    margin: const EdgeInsets.only(top: 4),
+                    decoration: BoxDecoration(
+                      color: (_indicateurs[c.id]?.indicateurSante ?? Indicateur.ok).color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  title: Text(c.nom, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  subtitle: Text(c.adresse, style: const TextStyle(fontSize: 12)),
                 ),
-                title: Text(c.nom, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                subtitle: Text(c.adresse, style: const TextStyle(fontSize: 12)),
               ),
             ),
-          ),
           const SizedBox(height: 12),
           Card(
             child: Column(
@@ -139,6 +197,7 @@ class ProfileScreen extends StatelessWidget {
               label: const Text('Se déconnecter', style: TextStyle(color: AppColors.statusDanger)),
               style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.statusDanger)),
               onPressed: () {
+                ApiService.deconnecter();
                 Navigator.of(context).pushAndRemoveUntil(
                   MaterialPageRoute(builder: (_) => const LoginScreen()),
                   (route) => false,

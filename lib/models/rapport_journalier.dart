@@ -50,4 +50,35 @@ class RapportJournalier {
     this.statutValidation = StatutValidationRapport.brouillon,
     required this.avancementDuJour,
   });
+
+  factory RapportJournalier.fromJson(Map<String, dynamic> json) {
+    return RapportJournalier(
+      id: json['id'] as String,
+      chantierId: json['chantierId'] as String,
+      utilisateurId: json['utilisateurId'] as String,
+      date: DateTime.parse(json['date'] as String),
+      meteo: json['meteo'] as String? ?? '',
+      effectif: (json['effectif'] as num?)?.toInt() ?? 0,
+      incidents: json['incidents'] as String? ?? '',
+      observations: json['observations'] as String? ?? '',
+      signe: json['signe'] as bool? ?? false,
+      statutSync: SyncStatus.values.byName(json['statutSync'] as String),
+      statutValidation:
+          StatutValidationRapport.values.byName(json['statutValidation'] as String),
+      avancementDuJour: (json['avancementDuJour'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toRequestJson({String? idClientSync}) => {
+        'chantierId': chantierId,
+        'utilisateurId': utilisateurId,
+        'date': date.toIso8601String().split('T').first,
+        'meteo': meteo,
+        'effectif': effectif,
+        'incidents': incidents,
+        'observations': observations,
+        'signe': signe,
+        'avancementDuJour': avancementDuJour,
+        if (idClientSync != null) 'idClientSync': idClientSync,
+      };
 }

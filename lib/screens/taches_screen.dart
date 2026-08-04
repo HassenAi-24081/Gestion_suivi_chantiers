@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../data/mock_data.dart';
+import '../models/chantier.dart';
 import '../models/tache.dart';
+import '../models/utilisateur.dart';
 import '../theme/app_theme.dart';
 import 'chantier_detail_screen.dart';
 
@@ -18,6 +20,45 @@ class TachesScreen extends StatefulWidget {
 
 class _TachesScreenState extends State<TachesScreen> {
   TacheStatut? _filtre;
+
+  bool _chargement = true;
+  String? _erreur;
+  List<Tache> _toutes = [];
+  Map<String, Chantier> _chantiersParId = {};
+  Map<String, Utilisateur> _utilisateursParId = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    setState(() {
+      _chargement = true;
+      _erreur = null;
+    });
+    try {
+      final chantiers = await ApiService.fetchChantiers();
+      final utilisateurs = await ApiService.fetchUtilisateurs();
+      final tachesParChantier =
+          await Future.wait(chantiers.map((c) => ApiService.fetchTachesDuChantier(c.id)));
+      final toutes = tachesParChantier.expand((t) => t).toList();
+      if (!mounted) return;
+      setState(() {
+        _toutes = toutes;
+        _chantiersParId = {for (final c in chantiers) c.id: c};
+        _utilisateursParId = {for (final u in utilisateurs) u.id: u};
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = e is ApiException ? e.message : 'Impossible de charger les tâches.';
+        _chargement = false;
+      });
+    }
+  }
 
   Color _prioriteColor(TachePriorite p) {
     switch (p) {
@@ -45,7 +86,7 @@ class _TachesScreenState extends State<TachesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final toutes = MockData.taches;
+    final toutes = _toutes;
     final taches = _filtre == null
         ? toutes
         : toutes.where((t) => t.statut == _filtre).toList();
@@ -76,165 +117,180 @@ class _TachesScreenState extends State<TachesScreen> {
           ),
           const Divider(height: 1),
           Expanded(
-            child: taches.isEmpty
-                ? const Center(child: Text('Aucune tâche pour ce filtre.'))
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: taches.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) {
-                      final t = taches[i];
-                      final chantier = MockData.chantierById(t.chantierId);
-                      final candidats = MockData.utilisateurs
-                          .where((u) => u.id == t.responsableId)
-                          .toList();
-                      final responsable =
-                          candidats.isNotEmpty ? candidats.first : null;
-
-                      return Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ChantierDetailScreen(
-                                  chantierId: t.chantierId),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 4,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        color: _prioriteColor(t.priorite),
-                                        borderRadius:
-                                            BorderRadius.circular(4),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(t.titre,
-                                              style: const TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 14)),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            chantier.nom,
-                                            style: const TextStyle(
-                                                fontSize: 12,
-                                                color:
-                                                    AppColors.textSecondary),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: _prioriteColor(t.priorite)
-                                            .withValues(alpha: 0.12),
-                                        borderRadius:
-                                            BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        t.priorite.label,
-                                        style: TextStyle(
-                                          color: _prioriteColor(t.priorite),
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: LinearProgressIndicator(
-                                    value: t.avancement / 100,
-                                    minHeight: 7,
-                                    backgroundColor: AppColors.divider,
-                                    valueColor: AlwaysStoppedAnimation(
-                                        _statutColor(t.statut)),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(Icons.event_outlined,
-                                            size: 13,
-                                            color: AppColors.textSecondary),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${fmt.format(t.dateDebut)} → ${fmt.format(t.dateFin)}',
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              color:
-                                                  AppColors.textSecondary),
-                                        ),
-                                      ],
-                                    ),
-                                    if (responsable != null)
-                                      Row(
-                                        children: [
-                                          CircleAvatar(
-                                            radius: 9,
-                                            backgroundColor: AppColors.navy,
-                                            child: Text(
-                                              responsable.initiales,
-                                              style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 9,
-                                                  fontWeight:
-                                                      FontWeight.w700),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Container(
-                                            padding:
-                                                const EdgeInsets.symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: _statutColor(t.statut)
-                                                  .withValues(alpha: 0.12),
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                            ),
-                                            child: Text(
-                                              t.statut.label,
-                                              style: TextStyle(
-                                                color: _statutColor(t.statut),
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
+            child: _chargement
+                ? const Center(child: CircularProgressIndicator())
+                : _erreur != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+                              const SizedBox(height: 16),
+                              ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
+                            ],
                           ),
                         ),
-                      );
-                    },
-                  ),
+                      )
+                    : taches.isEmpty
+                        ? const Center(child: Text('Aucune tâche pour ce filtre.'))
+                        : RefreshIndicator(
+                            onRefresh: _charger,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: taches.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              itemBuilder: (context, i) {
+                                final t = taches[i];
+                                final chantier = _chantiersParId[t.chantierId];
+                                final responsable = _utilisateursParId[t.responsableId];
+
+                                return Card(
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(18),
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => ChantierDetailScreen(
+                                            chantierId: t.chantierId),
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 4,
+                                                height: 34,
+                                                decoration: BoxDecoration(
+                                                  color: _prioriteColor(t.priorite),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(t.titre,
+                                                        style: const TextStyle(
+                                                            fontWeight: FontWeight.w700,
+                                                            fontSize: 14)),
+                                                    const SizedBox(height: 2),
+                                                    Text(
+                                                      chantier?.nom ?? '—',
+                                                      style: const TextStyle(
+                                                          fontSize: 12,
+                                                          color:
+                                                              AppColors.textSecondary),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                    horizontal: 8, vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: _prioriteColor(t.priorite)
+                                                      .withValues(alpha: 0.12),
+                                                  borderRadius:
+                                                      BorderRadius.circular(20),
+                                                ),
+                                                child: Text(
+                                                  t.priorite.label,
+                                                  style: TextStyle(
+                                                    color: _prioriteColor(t.priorite),
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 12),
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(6),
+                                            child: LinearProgressIndicator(
+                                              value: t.avancement / 100,
+                                              minHeight: 7,
+                                              backgroundColor: AppColors.divider,
+                                              valueColor: AlwaysStoppedAnimation(
+                                                  _statutColor(t.statut)),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Icon(Icons.event_outlined,
+                                                      size: 13,
+                                                      color: AppColors.textSecondary),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    '${fmt.format(t.dateDebut)} → ${fmt.format(t.dateFin)}',
+                                                    style: const TextStyle(
+                                                        fontSize: 11,
+                                                        color:
+                                                            AppColors.textSecondary),
+                                                  ),
+                                                ],
+                                              ),
+                                              if (responsable != null)
+                                                Row(
+                                                  children: [
+                                                    CircleAvatar(
+                                                      radius: 9,
+                                                      backgroundColor: AppColors.navy,
+                                                      child: Text(
+                                                        responsable.initiales,
+                                                        style: const TextStyle(
+                                                            color: Colors.white,
+                                                            fontSize: 9,
+                                                            fontWeight:
+                                                                FontWeight.w700),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                              horizontal: 8,
+                                                              vertical: 3),
+                                                      decoration: BoxDecoration(
+                                                        color: _statutColor(t.statut)
+                                                            .withValues(alpha: 0.12),
+                                                        borderRadius:
+                                                            BorderRadius.circular(20),
+                                                      ),
+                                                      child: Text(
+                                                        t.statut.label,
+                                                        style: TextStyle(
+                                                          color: _statutColor(t.statut),
+                                                          fontSize: 10.5,
+                                                          fontWeight: FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
           ),
         ],
       ),

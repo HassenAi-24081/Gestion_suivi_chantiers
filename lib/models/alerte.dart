@@ -36,4 +36,18 @@ class Alerte {
     required this.dateDeclenchement,
     this.lue = false,
   });
+
+  factory Alerte.fromJson(Map<String, dynamic> json) {
+    return Alerte(
+      id: json['id'] as String,
+      chantierId: json['chantierId'] as String,
+      chantierNom: json['chantierNom'] as String? ?? '',
+      utilisateurId: json['utilisateurId'] as String,
+      type: TypeAlerte.values.byName(json['type'] as String),
+      seuil: (json['seuil'] as num?)?.toDouble() ?? 0,
+      message: json['message'] as String? ?? '',
+      dateDeclenchement: DateTime.parse(json['dateDeclenchement'] as String),
+      lue: json['lue'] as bool? ?? false,
+    );
+  }
 }

@@ -59,4 +59,33 @@ class Tache {
     required this.responsableId,
     this.dependances = const [],
   });
+
+  factory Tache.fromJson(Map<String, dynamic> json) {
+    return Tache(
+      id: json['id'] as String,
+      chantierId: json['chantierId'] as String,
+      titre: json['titre'] as String,
+      description: json['description'] as String? ?? '',
+      dateDebut: DateTime.parse(json['dateDebut'] as String),
+      dateFin: DateTime.parse(json['dateFin'] as String),
+      avancement: (json['avancement'] as num).toDouble(),
+      statut: TacheStatut.values.byName(json['statut'] as String),
+      priorite: TachePriorite.values.byName(json['priorite'] as String),
+      responsableId: json['responsableId'] as String? ?? '',
+      dependances: List<String>.from(json['dependances'] ?? []),
+    );
+  }
+
+  Map<String, dynamic> toRequestJson() => {
+        'chantierId': chantierId,
+        'titre': titre,
+        'description': description,
+        'dateDebut': dateDebut.toIso8601String().split('T').first,
+        'dateFin': dateFin.toIso8601String().split('T').first,
+        'avancement': avancement,
+        'statut': statut.name,
+        'priorite': priorite.name,
+        'responsableId': responsableId,
+        'dependances': dependances,
+      };
 }

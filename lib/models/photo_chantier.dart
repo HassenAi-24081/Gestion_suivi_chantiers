@@ -24,5 +24,30 @@ class PhotoChantier {
     this.annotations = const [],
   });
 
+  factory PhotoChantier.fromJson(Map<String, dynamic> json) {
+    return PhotoChantier(
+      id: json['id'] as String,
+      chantierId: json['chantierId'] as String,
+      rapportId: json['rapportId'] as String? ?? '',
+      tacheId: json['tacheId'] as String? ?? '',
+      tacheNom: json['tacheNom'] as String? ?? '',
+      url: json['url'] as String,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+      horodatage: DateTime.parse(json['horodatage'] as String),
+      annotations: List<String>.from(json['annotations'] ?? []),
+    );
+  }
+
+  Map<String, dynamic> toRequestJson() => {
+        'chantierId': chantierId,
+        'rapportId': rapportId,
+        if (tacheId.isNotEmpty) 'tacheId': tacheId,
+        'url': url,
+        'latitude': latitude,
+        'longitude': longitude,
+        'annotations': annotations,
+      };
+
   bool get estAnnotee => annotations.isNotEmpty;
 }

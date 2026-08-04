@@ -1,22 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../logic/regles_metier.dart';
 import '../models/chantier.dart';
 import '../theme/app_theme.dart';
 import 'status_badge.dart';
 
 /// Reproduit `.chantier-card` de la maquette : nom + ville, chip de statut,
 /// barre de progression colorée, ligne budget / date de fin.
+///
+/// L'indicateur de santé et l'avancement réel sont désormais calculés côté
+/// serveur (ChantierService, §12.1-12.3) — voir ApiService.fetchIndicateurs
+/// — et transmis par l'écran parent, qui les récupère une seule fois pour
+/// toute la liste plutôt que de refaire un appel réseau par carte. Tant que
+/// ces valeurs ne sont pas encore chargées, la carte affiche un état neutre.
 class ChantierCard extends StatelessWidget {
   final Chantier chantier;
+  final Indicateur? indicateur;
+  final double? avancement;
   final VoidCallback onTap;
 
-  const ChantierCard({super.key, required this.chantier, required this.onTap});
+  const ChantierCard({
+    super.key,
+    required this.chantier,
+    required this.onTap,
+    this.indicateur,
+    this.avancement,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final indicateur = ReglesMetier.indicateurSante(chantier);
-    final avancement = ReglesMetier.avancementReelChantier(chantier.id);
+    final indicateurAffiche = indicateur ?? Indicateur.ok;
+    final avancementAffiche = avancement ?? 0;
+    final chargement = indicateur == null;
     final fmt = NumberFormat.currency(locale: 'fr_FR', symbol: 'MRU', decimalDigits: 0);
 
     return Card(
@@ -63,17 +77,23 @@ class ChantierCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  StatusBadge(indicateur: indicateur),
+                  chargement
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : StatusBadge(indicateur: indicateurAffiche),
                 ],
               ),
               const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(AppColors.radiusPill),
                 child: LinearProgressIndicator(
-                  value: (avancement / 100).clamp(0, 1),
+                  value: (avancementAffiche / 100).clamp(0, 1),
                   minHeight: 8,
                   backgroundColor: AppColors.divider,
-                  valueColor: AlwaysStoppedAnimation(indicateur.color),
+                  valueColor: AlwaysStoppedAnimation(indicateurAffiche.color),
                 ),
               ),
               const SizedBox(height: 8),

@@ -1,386 +1,373 @@
-import '../models/chantier.dart';
-import '../models/tache.dart';
-import '../models/rapport_journalier.dart';
-import '../models/photo_chantier.dart';
-import '../models/depense.dart';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
 import '../models/alerte.dart';
+import '../models/chantier.dart';
+import '../models/chantier_indicateurs.dart';
+import '../models/depense.dart';
+import '../models/photo_chantier.dart';
+import '../models/rapport_journalier.dart';
+import '../models/tache.dart';
 import '../models/utilisateur.dart';
-import '../theme/app_theme.dart';
 
-/// Données factices utilisées pour construire l'interface.
-/// À remplacer par des appels au repository / à l'API Spring Boot
-/// (voir backend/) une fois le backend branché.
-class MockData {
-  static final utilisateurs = <Utilisateur>[
-    Utilisateur(
-      id: 'u1',
-      nom: 'Ba',
-      prenom: 'Aliou',
-      role: RoleUtilisateur.conducteur,
-      chantiersAssignes: ['c1', 'c2', 'c3'],
-      initiales: 'AB',
-      email: 'aliou.ba@suivichantiers.mr',
-      telephone: '+222 22 34 56 78',
-      dateCreation: DateTime(2025, 9, 1),
-    ),
-    Utilisateur(
-      id: 'u2',
-      nom: 'Lemine',
-      prenom: 'Mohamed',
-      role: RoleUtilisateur.chefChantier,
-      chantiersAssignes: ['c1'],
-      initiales: 'ML',
-      email: 'mohamed.lemine@suivichantiers.mr',
-      telephone: '+222 22 11 22 33',
-      dateCreation: DateTime(2025, 9, 3),
-    ),
-    Utilisateur(
-      id: 'u3',
-      nom: 'Mint Salem',
-      prenom: 'Fatimetou',
-      role: RoleUtilisateur.chefChantier,
-      chantiersAssignes: ['c2', 'c4'],
-      initiales: 'FS',
-      email: 'fatimetou.salem@suivichantiers.mr',
-      telephone: '+222 22 44 55 66',
-      dateCreation: DateTime(2025, 10, 12),
-    ),
-    Utilisateur(
-      id: 'u4',
-      nom: 'Ahmed',
-      prenom: 'Sidi',
-      role: RoleUtilisateur.chefChantier,
-      chantiersAssignes: ['c3'],
-      initiales: 'SA',
-      email: 'sidi.ahmed@suivichantiers.mr',
-      telephone: '+222 22 77 88 99',
-      dateCreation: DateTime(2025, 11, 5),
-    ),
-    Utilisateur(
-      id: 'u5',
-      nom: 'Mint Cheikh',
-      prenom: 'Khadijetou',
-      role: RoleUtilisateur.direction,
-      chantiersAssignes: ['c1', 'c2', 'c3', 'c4'],
-      initiales: 'KC',
-      email: 'khadijetou.cheikh@suivichantiers.mr',
-      telephone: '+222 22 00 11 22',
-      dateCreation: DateTime(2025, 8, 15),
-    ),
-  ];
+/// Configuration et bas niveau HTTP partagés par tous les appels API.
+///
+/// `baseUrl` cible l'émulateur Android (`10.0.2.2` redirige vers `localhost`
+/// de la machine hôte, où tourne le backend Spring Boot sur le port 8081 —
+/// voir api/backend/src/main/resources/application.properties). Sur un
+/// appareil physique ou iOS, remplacer par l'adresse IP réelle du serveur.
+class ApiConfig {
+  ApiConfig._();
 
-  static final utilisateurCourant = utilisateurs[0];
+  static const String baseUrl = 'http://192.168.100.5:8081/api';
 
-  static Utilisateur? utilisateurById(String id) {
-    for (final u in utilisateurs) {
-      if (u.id == id) return u;
-    }
-    return null;
+  /// Jeton JWT courant (posé après login/register), envoyé en
+  /// `Authorization: Bearer <token>` sur toutes les routes protégées.
+  static String? _token;
+
+  static void setToken(String? token) => _token = token;
+
+  static String? get token => _token;
+
+  static Map<String, String> get headers => {
+        'Content-Type': 'application/json',
+        if (_token != null) 'Authorization': 'Bearer $_token',
+      };
+}
+
+/// Exception levée pour toute réponse HTTP en erreur (4xx/5xx), avec le
+/// message renvoyé par GlobalExceptionHandler côté backend quand disponible.
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+
+  ApiException(this.statusCode, this.message);
+
+  @override
+  String toString() => message;
+}
+
+dynamic _decodeBody(http.Response response) {
+  if (response.statusCode >= 200 && response.statusCode < 300) {
+    if (response.body.isEmpty) return null;
+    return json.decode(utf8.decode(response.bodyBytes));
   }
 
-  static final chantiers = <Chantier>[
-    Chantier(
-      id: 'c1',
-      nom: 'Résidence Al Waha',
-      description: 'Immeuble R+3 de 24 logements avec parking sous-sol.',
-      adresse: 'Tevragh Zeina, Nouakchott',
-      latitude: 18.1201,
-      longitude: -15.9780,
-      dateDebut: DateTime(2026, 2, 1),
-      dateFin: DateTime(2026, 11, 30),
-      budget: 185000000,
-      statut: ChantierStatut.enCours,
-    ),
-    Chantier(
-      id: 'c2',
-      nom: 'Centre commercial Ksar',
-      description: 'Centre commercial de 3 niveaux avec 40 boutiques.',
-      adresse: 'Ksar, Nouakchott',
-      latitude: 18.0858,
-      longitude: -15.9785,
-      dateDebut: DateTime(2025, 10, 15),
-      dateFin: DateTime(2026, 9, 1),
-      budget: 420000000,
-      statut: ChantierStatut.enCours,
-      seuilAlerteBudget: 0.75,
-    ),
-    Chantier(
-      id: 'c3',
-      nom: 'Voirie Route de l\'Espoir - Lot 4',
-      description: 'Réhabilitation de 6km de voirie et réseau d\'assainissement.',
-      adresse: 'Arafat, Nouakchott',
-      latitude: 18.0479,
-      longitude: -15.9440,
-      dateDebut: DateTime(2025, 8, 1),
-      dateFin: DateTime(2026, 3, 1),
-      budget: 96000000,
-      statut: ChantierStatut.enCours,
-      toleranceRetard: 3,
-    ),
-    Chantier(
-      id: 'c4',
-      nom: 'École primaire Riyad 3',
-      description: 'Construction d\'une école de 12 salles de classe.',
-      adresse: 'Riyad, Nouakchott',
-      latitude: 18.0333,
-      longitude: -15.9582,
-      dateDebut: DateTime(2026, 4, 10),
-      dateFin: DateTime(2026, 12, 20),
-      budget: 62000000,
-      statut: ChantierStatut.planifie,
-    ),
-  ];
-
-  static Chantier chantierById(String id) =>
-      chantiers.firstWhere((c) => c.id == id);
-
-  static final taches = <Tache>[
-    Tache(
-      id: 't1',
-      chantierId: 'c1',
-      titre: 'Terrassement',
-      dateDebut: DateTime(2026, 2, 1),
-      dateFin: DateTime(2026, 2, 20),
-      avancement: 100,
-      statut: TacheStatut.terminee,
-      responsableId: 'u2',
-    ),
-    Tache(
-      id: 't2',
-      chantierId: 'c1',
-      titre: 'Fondations',
-      dateDebut: DateTime(2026, 2, 18),
-      dateFin: DateTime(2026, 3, 15),
-      avancement: 100,
-      statut: TacheStatut.terminee,
-      responsableId: 'u2',
-      dependances: ['t1'],
-    ),
-    Tache(
-      id: 't3',
-      chantierId: 'c1',
-      titre: 'Élévation RDC',
-      dateDebut: DateTime(2026, 3, 10),
-      dateFin: DateTime(2026, 4, 25),
-      avancement: 90,
-      statut: TacheStatut.enCours,
-      responsableId: 'u2',
-      dependances: ['t2'],
-    ),
-    Tache(
-      id: 't4',
-      chantierId: 'c1',
-      titre: 'Élévation étage 1',
-      dateDebut: DateTime(2026, 4, 20),
-      dateFin: DateTime(2026, 6, 5),
-      avancement: 65,
-      statut: TacheStatut.enCours,
-      priorite: TachePriorite.haute,
-      responsableId: 'u2',
-      dependances: ['t3'],
-    ),
-    Tache(
-      id: 't5',
-      chantierId: 'c1',
-      titre: 'Toiture',
-      dateDebut: DateTime(2026, 6, 1),
-      dateFin: DateTime(2026, 6, 25),
-      avancement: 10,
-      statut: TacheStatut.aFaire,
-      responsableId: 'u2',
-      dependances: ['t4'],
-    ),
-    Tache(
-      id: 't6',
-      chantierId: 'c1',
-      titre: 'Second œuvre',
-      dateDebut: DateTime(2026, 6, 20),
-      dateFin: DateTime(2026, 9, 30),
-      avancement: 0,
-      statut: TacheStatut.aFaire,
-      responsableId: 'u2',
-      dependances: ['t5'],
-    ),
-  ];
-
-  static List<Tache> tachesDuChantier(String chantierId) =>
-      taches.where((t) => t.chantierId == chantierId).toList();
-
-  static final rapports = <RapportJournalier>[
-    RapportJournalier(
-      id: 'r1',
-      chantierId: 'c1',
-      utilisateurId: 'u2',
-      date: DateTime(2026, 7, 10),
-      meteo: 'Ensoleillé, 34°C',
-      effectif: 22,
-      incidents: 'Aucun incident signalé.',
-      signe: true,
-      statutSync: SyncStatus.synced,
-      statutValidation: StatutValidationRapport.valide,
-      avancementDuJour: 1.2,
-    ),
-    RapportJournalier(
-      id: 'r2',
-      chantierId: 'c1',
-      utilisateurId: 'u2',
-      date: DateTime(2026, 7, 9),
-      meteo: 'Vent de sable modéré',
-      effectif: 19,
-      incidents: 'Arrêt de 2h en matinée à cause du vent.',
-      signe: true,
-      statutSync: SyncStatus.synced,
-      statutValidation: StatutValidationRapport.enAttenteValidation,
-      avancementDuJour: 0.6,
-    ),
-    RapportJournalier(
-      id: 'r3',
-      chantierId: 'c1',
-      utilisateurId: 'u2',
-      date: DateTime(2026, 7, 11),
-      meteo: 'Ensoleillé, 36°C',
-      effectif: 20,
-      incidents: '',
-      signe: false,
-      statutSync: SyncStatus.offline,
-      statutValidation: StatutValidationRapport.brouillon,
-      avancementDuJour: 0,
-    ),
-  ];
-
-  static List<RapportJournalier> rapportsDuChantier(String chantierId) =>
-      rapports.where((r) => r.chantierId == chantierId).toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
-
-  static final photos = <PhotoChantier>[
-    PhotoChantier(
-      id: 'p1',
-      chantierId: 'c1',
-      rapportId: 'r1',
-      tacheId: 't4',
-      tacheNom: 'Élévation étage 1',
-      url: 'asset://chantier1.jpg',
-      latitude: 18.1201,
-      longitude: -15.9780,
-      horodatage: DateTime(2026, 7, 10, 9, 15),
-    ),
-    PhotoChantier(
-      id: 'p2',
-      chantierId: 'c1',
-      rapportId: 'r1',
-      tacheId: 't4',
-      tacheNom: 'Élévation étage 1',
-      url: 'asset://chantier2.jpg',
-      latitude: 18.1202,
-      longitude: -15.9781,
-      horodatage: DateTime(2026, 7, 10, 14, 40),
-      annotations: ['Fissure à surveiller — angle nord-est'],
-    ),
-    PhotoChantier(
-      id: 'p3',
-      chantierId: 'c1',
-      rapportId: 'r2',
-      tacheId: 't3',
-      tacheNom: 'Élévation RDC',
-      url: 'asset://chantier3.jpg',
-      latitude: 18.1199,
-      longitude: -15.9779,
-      horodatage: DateTime(2026, 7, 9, 11, 5),
-    ),
-    PhotoChantier(
-      id: 'p4',
-      chantierId: 'c1',
-      rapportId: 'r2',
-      tacheId: 't2',
-      tacheNom: 'Fondations',
-      url: 'asset://chantier4.jpg',
-      latitude: 18.1200,
-      longitude: -15.9780,
-      horodatage: DateTime(2026, 7, 9, 16, 20),
-    ),
-  ];
-
-  static List<PhotoChantier> photosDuChantier(String chantierId) =>
-      photos.where((p) => p.chantierId == chantierId).toList();
-
-  static final depenses = <Depense>[
-    Depense(
-        id: 'd1',
-        chantierId: 'c1',
-        utilisateurId: 'u1',
-        categorie: 'Matériaux',
-        montant: 52000000,
-        date: DateTime(2026, 5, 12),
-        statut: StatutDepense.validee),
-    Depense(
-        id: 'd2',
-        chantierId: 'c1',
-        utilisateurId: 'u1',
-        categorie: 'Main d\'œuvre',
-        montant: 28000000,
-        date: DateTime(2026, 6, 20),
-        statut: StatutDepense.validee),
-    Depense(
-        id: 'd3',
-        chantierId: 'c1',
-        utilisateurId: 'u1',
-        categorie: 'Location engins',
-        montant: 9500000,
-        date: DateTime(2026, 6, 28),
-        statut: StatutDepense.validee),
-    Depense(
-        id: 'd4',
-        chantierId: 'c1',
-        utilisateurId: 'u1',
-        categorie: 'Transport',
-        montant: 6500000,
-        date: DateTime(2026, 7, 2),
-        statut: StatutDepense.enAttente),
-  ];
-
-  static List<Depense> depensesDuChantier(String chantierId) =>
-      depenses.where((d) => d.chantierId == chantierId).toList();
-
-  /// Répartition par catégorie — uniquement les dépenses validées, cohérent
-  /// avec la règle de gestion §12.3 (budget consommé = dépenses validées).
-  static Map<String, double> repartitionParCategorie(String chantierId) {
-    final map = <String, double>{};
-    for (final d in depensesDuChantier(chantierId)) {
-      if (d.statut != StatutDepense.validee) continue;
-      map[d.categorie] = (map[d.categorie] ?? 0) + d.montant;
+  String message = 'Erreur ${response.statusCode}';
+  try {
+    final body = json.decode(utf8.decode(response.bodyBytes));
+    if (body is Map && body['message'] != null) {
+      message = body['message'] as String;
     }
-    return map;
+  } catch (_) {
+    // corps non-JSON (ex. erreur 500 brute) : on garde le message générique
+  }
+  throw ApiException(response.statusCode, message);
+}
+
+/// Client API du backend Spring Boot (`api/backend/`). Remplace l'ancienne
+/// classe `MockData` : chaque ancienne propriété statique en mémoire
+/// (`chantiers`, `taches`, ...) devient une méthode `Future<...>` qui
+/// interroge le serveur. Voir api/backend/README.md pour le détail des
+/// endpoints et du contrat JSON.
+class ApiService {
+  ApiService._();
+
+  // ---------------- Authentification ----------------
+
+  /// Utilisateur connecté, mis en cache après [login]/[register]. `null`
+  /// tant qu'aucune connexion n'a eu lieu dans la session courante.
+  static Utilisateur? utilisateurCourant;
+
+  static Future<Utilisateur> login(String email, String motDePasse) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/login'),
+      headers: ApiConfig.headers,
+      body: json.encode({'email': email, 'motDePasse': motDePasse}),
+    );
+    final body = _decodeBody(response) as Map<String, dynamic>;
+    ApiConfig.setToken(body['token'] as String);
+    utilisateurCourant = Utilisateur.fromJson(body['utilisateur']);
+    return utilisateurCourant!;
   }
 
-  static final alertes = <Alerte>[
-    Alerte(
-      id: 'a1',
-      chantierId: 'c3',
-      chantierNom: 'Voirie Route de l\'Espoir - Lot 4',
-      utilisateurId: 'u1',
-      type: TypeAlerte.retard,
-      seuil: 3,
-      message: 'Avancement réel inférieur de plus de 20 points à l\'avancement théorique.',
-      dateDeclenchement: DateTime(2026, 7, 8),
-    ),
-    Alerte(
-      id: 'a2',
-      chantierId: 'c3',
-      chantierNom: 'Voirie Route de l\'Espoir - Lot 4',
-      utilisateurId: 'u5',
-      type: TypeAlerte.budget,
-      seuil: 0.80,
-      message: 'Budget consommé à plus de 95% du budget prévu.',
-      dateDeclenchement: DateTime(2026, 7, 9),
-    ),
-  ];
+  static Future<Utilisateur> register({
+    required String nom,
+    String prenom = '',
+    required String email,
+    String telephone = '',
+    required String motDePasse,
+    required RoleUtilisateur role,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/register'),
+      headers: ApiConfig.headers,
+      body: json.encode({
+        'nom': nom,
+        'prenom': prenom,
+        'email': email,
+        'telephone': telephone,
+        'motDePasse': motDePasse,
+        'role': role.name,
+      }),
+    );
+    final body = _decodeBody(response) as Map<String, dynamic>;
+    ApiConfig.setToken(body['token'] as String);
+    utilisateurCourant = Utilisateur.fromJson(body['utilisateur']);
+    return utilisateurCourant!;
+  }
 
-  static List<Alerte> alertesNonLues() => alertes.where((a) => !a.lue).toList();
+  static void deconnecter() {
+    ApiConfig.setToken(null);
+    utilisateurCourant = null;
+  }
 
-  /// Courbe en S — points (jour, %) pour planifié vs réel.
-  static List<double> courbePlanifiee(String chantierId) =>
-      const [0, 4, 10, 18, 28, 40, 50, 62, 74, 84, 92, 100];
+  // ---------------- Utilisateurs ----------------
 
-  static List<double> courbeReelle(String chantierId) =>
-      const [0, 3, 8, 15, 24, 36, 47, 58, 68];
+  static Future<List<Utilisateur>> fetchUtilisateurs() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/utilisateurs'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => Utilisateur.fromJson(e)).toList();
+  }
+
+  static Future<Utilisateur> fetchUtilisateurById(String id) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/utilisateurs/$id'),
+      headers: ApiConfig.headers,
+    );
+    return Utilisateur.fromJson(_decodeBody(response));
+  }
+
+  // ---------------- Chantiers ----------------
+
+  static Future<List<Chantier>> fetchChantiers() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => Chantier.fromJson(e)).toList();
+  }
+
+  static Future<Chantier> fetchChantierById(String id) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers/$id'),
+      headers: ApiConfig.headers,
+    );
+    return Chantier.fromJson(_decodeBody(response));
+  }
+
+  /// Avancement réel/théorique, budget consommé, indicateur de santé et
+  /// courbes en S — calculés côté serveur (règles §12.1-12.3), remplace les
+  /// anciennes méthodes synchrones `courbePlanifiee`/`courbeReelle`.
+  static Future<ChantierIndicateurs> fetchIndicateurs(String chantierId) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/indicateurs'),
+      headers: ApiConfig.headers,
+    );
+    return ChantierIndicateurs.fromJson(_decodeBody(response));
+  }
+
+  /// Récupère les indicateurs de plusieurs chantiers en parallèle — utile
+  /// pour les listes (accueil, dashboard) qui affichent un badge de santé
+  /// et une barre d'avancement par chantier sans déclencher une requête
+  /// séquentielle par carte.
+  static Future<Map<String, ChantierIndicateurs>> fetchIndicateursPourChantiers(
+    List<Chantier> chantiers,
+  ) async {
+    final resultats =
+        await Future.wait(chantiers.map((c) => fetchIndicateurs(c.id)));
+    return {for (final r in resultats) r.chantierId: r};
+  }
+
+  static Future<Chantier> creerChantier(Chantier chantier,
+      {List<String>? equipeIds}) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers'),
+      headers: ApiConfig.headers,
+      body: json.encode(chantier.toRequestJson(equipeIds: equipeIds)),
+    );
+    return Chantier.fromJson(_decodeBody(response));
+  }
+
+  static Future<Chantier> mettreAJourChantier(
+    String id,
+    Chantier chantier, {
+    List<String>? equipeIds,
+  }) async {
+    final response = await http.put(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers/$id'),
+      headers: ApiConfig.headers,
+      body: json.encode(chantier.toRequestJson(equipeIds: equipeIds)),
+    );
+    return Chantier.fromJson(_decodeBody(response));
+  }
+
+  // ---------------- Tâches ----------------
+
+  static Future<List<Tache>> fetchTachesDuChantier(String chantierId) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/taches'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => Tache.fromJson(e)).toList();
+  }
+
+  static Future<Tache> creerTache(Tache tache) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/taches'),
+      headers: ApiConfig.headers,
+      body: json.encode(tache.toRequestJson()),
+    );
+    return Tache.fromJson(_decodeBody(response));
+  }
+
+  static Future<Tache> mettreAJourTache(String id, Tache tache) async {
+    final response = await http.put(
+      Uri.parse('${ApiConfig.baseUrl}/taches/$id'),
+      headers: ApiConfig.headers,
+      body: json.encode(tache.toRequestJson()),
+    );
+    return Tache.fromJson(_decodeBody(response));
+  }
+
+  // ---------------- Rapports journaliers ----------------
+
+  static Future<List<RapportJournalier>> fetchRapportsDuChantier(
+      String chantierId) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/rapports'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => RapportJournalier.fromJson(e)).toList();
+  }
+
+  /// `idClientSync` permet la déduplication côté serveur si ce rapport a
+  /// déjà été envoyé par la file de synchronisation offline-first (§10.1).
+  static Future<RapportJournalier> creerRapport(
+    RapportJournalier rapport, {
+    String? idClientSync,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/rapports'),
+      headers: ApiConfig.headers,
+      body: json.encode(rapport.toRequestJson(idClientSync: idClientSync)),
+    );
+    return RapportJournalier.fromJson(_decodeBody(response));
+  }
+
+  static Future<RapportJournalier> mettreAJourRapport(
+      String id, RapportJournalier rapport) async {
+    final response = await http.put(
+      Uri.parse('${ApiConfig.baseUrl}/rapports/$id'),
+      headers: ApiConfig.headers,
+      body: json.encode(rapport.toRequestJson()),
+    );
+    return RapportJournalier.fromJson(_decodeBody(response));
+  }
+
+  static Future<RapportJournalier> validerRapport(
+    String id,
+    StatutValidationRapport statut,
+  ) async {
+    final response = await http.patch(
+      Uri.parse('${ApiConfig.baseUrl}/rapports/$id/validation'),
+      headers: ApiConfig.headers,
+      body: json.encode({'statut': statut.name}),
+    );
+    return RapportJournalier.fromJson(_decodeBody(response));
+  }
+
+  // ---------------- Photos ----------------
+
+  static Future<List<PhotoChantier>> fetchPhotosDuChantier(
+      String chantierId) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/photos'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => PhotoChantier.fromJson(e)).toList();
+  }
+
+  static Future<PhotoChantier> creerPhoto(PhotoChantier photo) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/photos'),
+      headers: ApiConfig.headers,
+      body: json.encode(photo.toRequestJson()),
+    );
+    return PhotoChantier.fromJson(_decodeBody(response));
+  }
+
+  // ---------------- Dépenses ----------------
+
+  static Future<List<Depense>> fetchDepensesDuChantier(
+      String chantierId) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/depenses'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => Depense.fromJson(e)).toList();
+  }
+
+  /// Répartition par catégorie — dépenses validées uniquement (§12.3),
+  /// calculée côté serveur.
+  static Future<Map<String, double>> fetchRepartitionParCategorie(
+      String chantierId) async {
+    final response = await http.get(
+      Uri.parse(
+          '${ApiConfig.baseUrl}/chantiers/$chantierId/depenses/repartition'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as Map<String, dynamic>;
+    return body.map((key, value) => MapEntry(key, (value as num).toDouble()));
+  }
+
+  static Future<Depense> creerDepense(Depense depense) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/depenses'),
+      headers: ApiConfig.headers,
+      body: json.encode(depense.toRequestJson()),
+    );
+    return Depense.fromJson(_decodeBody(response));
+  }
+
+  // ---------------- Alertes ----------------
+
+  static Future<List<Alerte>> fetchAlertesDuChantier(String chantierId) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/alertes'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => Alerte.fromJson(e)).toList();
+  }
+
+  static Future<List<Alerte>> fetchAlertesUtilisateur(
+    String utilisateurId, {
+    bool nonLues = false,
+  }) async {
+    final response = await http.get(
+      Uri.parse(
+          '${ApiConfig.baseUrl}/utilisateurs/$utilisateurId/alertes?nonLues=$nonLues'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => Alerte.fromJson(e)).toList();
+  }
+
+  static Future<Alerte> marquerAlerteLue(String id) async {
+    final response = await http.patch(
+      Uri.parse('${ApiConfig.baseUrl}/alertes/$id/lue'),
+      headers: ApiConfig.headers,
+    );
+    return Alerte.fromJson(_decodeBody(response));
+  }
 }

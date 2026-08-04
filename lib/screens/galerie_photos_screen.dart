@@ -18,13 +18,62 @@ class _GaleriePhotosScreenState extends State<GaleriePhotosScreen> {
   String? _tacheFiltre;
   bool _modeComparaison = false;
 
+  bool _chargement = true;
+  String? _erreur;
+  List<PhotoChantier> _photos = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    setState(() {
+      _chargement = true;
+      _erreur = null;
+    });
+    try {
+      final photos = await ApiService.fetchPhotosDuChantier(widget.chantierId);
+      if (!mounted) return;
+      setState(() {
+        _photos = photos;
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = e is ApiException ? e.message : 'Impossible de charger les photos.';
+        _chargement = false;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final photos = MockData.photosDuChantier(widget.chantierId);
-    final taches = photos.map((p) => p.tacheNom).toSet().toList();
+    final photos = _photos;
+    final taches = photos.map((p) => p.tacheNom).where((t) => t.isNotEmpty).toSet().toList();
     final filtrees = _tacheFiltre == null ? photos : photos.where((p) => p.tacheNom == _tacheFiltre).toList();
 
-    final content = Column(
+    final Widget content;
+    if (_chargement) {
+      content = const Center(child: CircularProgressIndicator());
+    } else if (_erreur != null) {
+      content = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+              const SizedBox(height: 16),
+              ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
+            ],
+          ),
+        ),
+      );
+    } else {
+      content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -65,7 +114,8 @@ class _GaleriePhotosScreenState extends State<GaleriePhotosScreen> {
               : _buildGrille(filtrees),
         ),
       ],
-    );
+      );
+    }
 
     if (widget.embedded) return content;
 

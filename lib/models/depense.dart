@@ -36,4 +36,27 @@ class Depense {
     this.justificatif,
     this.statut = StatutDepense.validee,
   });
+
+  factory Depense.fromJson(Map<String, dynamic> json) {
+    return Depense(
+      id: json['id'] as String,
+      chantierId: json['chantierId'] as String,
+      utilisateurId: json['utilisateurId'] as String,
+      categorie: json['categorie'] as String,
+      montant: (json['montant'] as num).toDouble(),
+      date: DateTime.parse(json['date'] as String),
+      justificatif: json['justificatif'] as String?,
+      statut: StatutDepense.values.byName(json['statut'] as String),
+    );
+  }
+
+  Map<String, dynamic> toRequestJson() => {
+        'chantierId': chantierId,
+        'utilisateurId': utilisateurId,
+        'categorie': categorie,
+        'montant': montant,
+        'date': date.toIso8601String().split('T').first,
+        if (justificatif != null) 'justificatif': justificatif,
+        'statut': statut.name,
+      };
 }
