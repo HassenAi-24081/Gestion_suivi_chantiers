@@ -1,4 +1,3 @@
-com\suivichantiers\security\JwtAuthFilter.class
-com\suivichantiers\security\JwtService.class
-com\suivichantiers\config\SecurityConfig.class
+com\suivichantiers\model\enums\Permission.class
+com\suivichantiers\model\enums\RoleType.class
 com\suivichantiers\SuiviChantiersApplication.class

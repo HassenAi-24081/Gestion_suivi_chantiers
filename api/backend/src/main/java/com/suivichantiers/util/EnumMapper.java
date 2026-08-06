@@ -14,12 +14,17 @@ public final class EnumMapper {
     }
 
     // ---- RoleType <-> RoleUtilisateur ----
+    // NB : DIRECTION a été renommé ADMIN_ENTREPRISE côté serveur. Le mobile
+    // (frontend/lib/models/utilisateur.dart) doit être mis à jour en
+    // conséquence pour rester synchronisé avec ce mapping.
     public static String roleToDart(RoleType role) {
         if (role == null) return null;
         return switch (role) {
+            case SUPER_ADMIN -> "superAdmin";
+            case ADMIN_ENTREPRISE -> "adminEntreprise";
             case CHEF_CHANTIER -> "chefChantier";
             case CONDUCTEUR -> "conducteur";
-            case DIRECTION -> "direction";
+            case INGENIEUR -> "ingenieur";
             case CLIENT -> "client";
         };
     }
@@ -27,9 +32,11 @@ public final class EnumMapper {
     public static RoleType roleFromDart(String value) {
         if (value == null) return null;
         return switch (value) {
+            case "superAdmin" -> RoleType.SUPER_ADMIN;
+            case "adminEntreprise", "direction" -> RoleType.ADMIN_ENTREPRISE;
             case "chefChantier" -> RoleType.CHEF_CHANTIER;
             case "conducteur" -> RoleType.CONDUCTEUR;
-            case "direction" -> RoleType.DIRECTION;
+            case "ingenieur" -> RoleType.INGENIEUR;
             case "client" -> RoleType.CLIENT;
             default -> throw new IllegalArgumentException("Rôle inconnu : " + value);
         };

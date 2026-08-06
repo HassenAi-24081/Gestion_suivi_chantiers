@@ -2,7 +2,14 @@
 
 API métier **Spring Boot 3.3 / Java 21**. Toutes les couches sont
 implémentées : `model/` (JPA), `repository/`, `service/`, `controller/`,
-`dto/`, `mapper/`, `security/` (JWT) et `exception/`.
+`dto/`, `mapper/` et `exception/`.
+
+**Aucune sécurité n'est en place** : l'API est entièrement ouverte, sans
+authentification ni jeton. `/api/auth/register` et `/api/auth/login`
+existent uniquement pour créer un utilisateur et retrouver son profil ; ils
+ne renvoient pas de jeton et aucune route n'exige d'en-tête `Authorization`.
+Les mots de passe sont stockés en clair. À ne jamais utiliser tel quel en
+production.
 
 ## Stack
 
@@ -10,7 +17,7 @@ implémentées : `model/` (JPA), `repository/`, `service/`, `controller/`,
 |---|---|
 | API métier | Spring Boot 3.3 / Java 21 |
 | Base de données | PostgreSQL |
-| Authentification | JWT (jjwt) avec refresh token |
+| Authentification | Aucune — API ouverte |
 | Stockage fichiers (photos) | Firebase Storage |
 | Notifications push | Firebase Cloud Messaging |
 
@@ -28,8 +35,6 @@ backend/src/main/java/com/suivichantiers/
   util/              EnumMapper — conversion enum Java <-> chaîne Dart
   service/           logique métier + règles de gestion §12
   controller/        endpoints REST
-  security/          JwtService, JwtAuthFilter, CustomUserDetailsService
-  config/            SecurityConfig (JWT stateless + CORS)
   exception/         ResourceNotFoundException, BadRequestException, AuthException, GlobalExceptionHandler
 ```
 
@@ -45,8 +50,8 @@ sérialisés en `String` pour matcher les modèles Dart (`id`, `chantierId`, ...
 
 | Méthode | URL | Description |
 |---|---|---|
-| POST | `/api/auth/register` | Inscription — retourne un JWT + le profil |
-| POST | `/api/auth/login` | Connexion — retourne un JWT + le profil |
+| POST | `/api/auth/register` | Inscription — retourne le profil créé |
+| POST | `/api/auth/login` | Connexion — retourne le profil |
 | GET | `/api/utilisateurs` | Liste des utilisateurs |
 | GET/PUT/DELETE | `/api/utilisateurs/{id}` | Détail / mise à jour / suppression |
 | GET/POST | `/api/chantiers` | Liste / création |
@@ -66,9 +71,6 @@ sérialisés en `String` pour matcher les modèles Dart (`id`, `chantierId`, ...
 | GET | `/api/chantiers/{id}/alertes` | Alertes d'un chantier |
 | POST | `/api/chantiers/{id}/alertes/generer` | Recalcule §12.2/12.3 et crée les alertes manquantes |
 | PATCH | `/api/alertes/{id}/lue` | Marque une alerte comme lue |
-
-Toutes les routes hors `/api/auth/**` requièrent l'en-tête
-`Authorization: Bearer <token>` (voir `SecurityConfig`).
 
 ## Modèle de données implémenté
 
@@ -90,7 +92,9 @@ Points importants :
   des Dépenses **validées** (règles §12.1-12.3). Persister ces valeurs
   créerait un risque de désynchronisation avec les données sources.
 - Le mot de passe (`Utilisateur.motDePasse`) est annoté `@JsonIgnore` : il
-  n'est jamais sérialisé dans les réponses API, conformément à §13.3.
+  n'est jamais sérialisé dans les réponses API, mais il est stocké **en
+  clair** côté base — l'API n'a aucune sécurité (voir avertissement en tête
+  de fichier).
 - Les dépendances entre tâches et l'affectation multi-chantiers des
   utilisateurs sont modélisées comme des relations `@ManyToMany`, cohérentes
   avec les relations N,N décrites en §9.2 du document de conception.
@@ -109,6 +113,6 @@ Points importants :
 - File de synchronisation batch pour les rapports/photos créés hors ligne.
 - Relais FCM effectif pour les alertes générées par `AlerteService`.
 - Upload direct des photos (actuellement seule l'URL déjà hébergée est acceptée).
-- Restreindre les endpoints d'écriture par rôle (`@PreAuthorize`) selon la
-  matrice de droits du document de conception.
+- Réintroduire une authentification (JWT ou session) et hacher les mots de
+  passe avant tout déploiement au-delà d'un usage local/démo.
 

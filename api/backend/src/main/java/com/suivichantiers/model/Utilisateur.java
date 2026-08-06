@@ -53,6 +53,15 @@ public class Utilisateur {
     @JoinColumn(name = "role_id", nullable = false)
     private Role role;
 
+    /**
+     * Entreprise de rattachement. Obligatoire pour tous les rôles sauf
+     * SUPER_ADMIN, qui gère la plateforme au global et n'appartient à
+     * aucune entreprise (voir AuthService pour la validation).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "entreprise_id")
+    private Entreprise entreprise;
+
     @Column(nullable = false)
     private boolean actif = true;
 

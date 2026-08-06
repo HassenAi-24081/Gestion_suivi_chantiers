@@ -131,7 +131,7 @@ public class AlerteService {
 
     /** §12.4 — destinataire selon le type : conducteur pour le retard, direction pour le budget. */
     private Utilisateur destinataire(Chantier chantier, TypeAlerte type) {
-        RoleType roleVise = type == TypeAlerte.RETARD ? RoleType.CONDUCTEUR : RoleType.DIRECTION;
+        RoleType roleVise = type == TypeAlerte.RETARD ? RoleType.CONDUCTEUR : RoleType.ADMIN_ENTREPRISE;
         return chantier.getEquipe().stream()
                 .filter(u -> u.getRole() != null && u.getRole().getNom() == roleVise)
                 .findFirst()

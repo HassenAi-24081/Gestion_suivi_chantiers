@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../data/mock_data.dart';
 import '../../models/utilisateur.dart';
 import '../../theme/app_theme.dart';
+import 'enterprise_register_screen.dart';
 
 /// Écran de création de compte — même langage visuel que l'écran de
 /// connexion : libellés discrets en majuscules au-dessus de champs gris
@@ -20,8 +21,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _telephoneController = TextEditingController();
   final _motDePasseController = TextEditingController();
   final _confirmationController = TextEditingController();
+  final _entrepriseIdController = TextEditingController();
   RoleUtilisateur _role = RoleUtilisateur.chefChantier;
   bool _chargement = false;
+
+  /// Le Super Admin ne peut pas être créé depuis l'app mobile : sa création
+  /// est réservée à l'interface d'administration web dédiée. On l'exclut
+  /// donc explicitement des choix proposés ici, même si l'énumération
+  /// RoleUtilisateur le contient (pour la désérialisation côté API).
+  static final List<RoleUtilisateur> _rolesDisponibles =
+      RoleUtilisateur.values.where((r) => r != RoleUtilisateur.superAdmin).toList();
 
   @override
   void dispose() {
@@ -30,6 +39,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _telephoneController.dispose();
     _motDePasseController.dispose();
     _confirmationController.dispose();
+    _entrepriseIdController.dispose();
     super.dispose();
   }
 
@@ -43,6 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         telephone: _telephoneController.text.trim(),
         motDePasse: _motDePasseController.text,
         role: _role,
+        entrepriseId: _entrepriseIdController.text.trim(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -122,10 +133,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
               DropdownButtonFormField<RoleUtilisateur>(
                 value: _role,
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.work_outline_rounded, size: 20)),
-                items: RoleUtilisateur.values
+                items: _rolesDisponibles
                     .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
                     .toList(),
                 onChanged: (v) => setState(() => _role = v ?? _role),
+              ),
+              const SizedBox(height: 16),
+
+              _fieldLabel('ID entreprise'),
+              TextFormField(
+                controller: _entrepriseIdController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.apartment_outlined, size: 20),
+                  helperText: "Fourni après l'inscription de votre entreprise sur la plateforme",
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? "Veuillez saisir l'ID de votre entreprise" : null,
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const EnterpriseRegisterScreen()),
+                  ),
+                  child: const Text('Pas encore inscrite ? Inscrire mon entreprise'),
+                ),
               ),
               const SizedBox(height: 16),
 

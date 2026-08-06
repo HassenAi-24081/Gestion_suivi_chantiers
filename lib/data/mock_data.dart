@@ -6,6 +6,7 @@ import '../models/alerte.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
 import '../models/depense.dart';
+import '../models/entreprise.dart';
 import '../models/photo_chantier.dart';
 import '../models/rapport_journalier.dart';
 import '../models/tache.dart';
@@ -17,23 +18,17 @@ import '../models/utilisateur.dart';
 /// de la machine hôte, où tourne le backend Spring Boot sur le port 8081 —
 /// voir api/backend/src/main/resources/application.properties). Sur un
 /// appareil physique ou iOS, remplacer par l'adresse IP réelle du serveur.
+///
+/// L'API n'est pas authentifiée : tous les endpoints sont ouverts, aucun
+/// jeton n'est requis ni envoyé.
 class ApiConfig {
   ApiConfig._();
 
   static const String baseUrl = 'http://192.168.100.5:8081/api';
 
-  /// Jeton JWT courant (posé après login/register), envoyé en
-  /// `Authorization: Bearer <token>` sur toutes les routes protégées.
-  static String? _token;
-
-  static void setToken(String? token) => _token = token;
-
-  static String? get token => _token;
-
-  static Map<String, String> get headers => {
-        'Content-Type': 'application/json',
-        if (_token != null) 'Authorization': 'Bearer $_token',
-      };
+  static const Map<String, String> headers = {
+    'Content-Type': 'application/json',
+  };
 }
 
 /// Exception levée pour toute réponse HTTP en erreur (4xx/5xx), avec le
@@ -87,7 +82,6 @@ class ApiService {
       body: json.encode({'email': email, 'motDePasse': motDePasse}),
     );
     final body = _decodeBody(response) as Map<String, dynamic>;
-    ApiConfig.setToken(body['token'] as String);
     utilisateurCourant = Utilisateur.fromJson(body['utilisateur']);
     return utilisateurCourant!;
   }
@@ -99,6 +93,7 @@ class ApiService {
     String telephone = '',
     required String motDePasse,
     required RoleUtilisateur role,
+    required String entrepriseId,
   }) async {
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/auth/register'),
@@ -110,17 +105,76 @@ class ApiService {
         'telephone': telephone,
         'motDePasse': motDePasse,
         'role': role.name,
+        'entrepriseId': entrepriseId,
       }),
     );
     final body = _decodeBody(response) as Map<String, dynamic>;
-    ApiConfig.setToken(body['token'] as String);
     utilisateurCourant = Utilisateur.fromJson(body['utilisateur']);
     return utilisateurCourant!;
   }
 
   static void deconnecter() {
-    ApiConfig.setToken(null);
     utilisateurCourant = null;
+  }
+
+  // ---------------- Entreprises ----------------
+
+  /// Inscription publique d'une entreprise (document déjà téléversé sur
+  /// Firebase Storage — voir StorageService). Démarre au statut EN_ATTENTE.
+  static Future<Entreprise> creerEntreprise({
+    required String nom,
+    String adresse = '',
+    String telephone = '',
+    String email = '',
+    required String documentJustificatifUrl,
+    required String documentJustificatifNom,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/entreprises'),
+      headers: ApiConfig.headers,
+      body: json.encode({
+        'nom': nom,
+        'adresse': adresse,
+        'telephone': telephone,
+        'email': email,
+        'documentJustificatifUrl': documentJustificatifUrl,
+        'documentJustificatifNom': documentJustificatifNom,
+      }),
+    );
+    return Entreprise.fromJson(_decodeBody(response));
+  }
+
+  /// Réservé à l'interface d'administration Super Admin.
+  static Future<List<Entreprise>> fetchEntreprisesEnAttente() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/admin/entreprises/en-attente'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => Entreprise.fromJson(e)).toList();
+  }
+
+  /// Réservé à l'interface d'administration Super Admin.
+  static Future<Entreprise> validerEntreprise(
+      String entrepriseId, String superAdminId) async {
+    final response = await http.put(
+      Uri.parse(
+          '${ApiConfig.baseUrl}/admin/entreprises/$entrepriseId/valider?superAdminId=$superAdminId'),
+      headers: ApiConfig.headers,
+    );
+    return Entreprise.fromJson(_decodeBody(response));
+  }
+
+  /// Réservé à l'interface d'administration Super Admin.
+  static Future<Entreprise> rejeterEntreprise(
+      String entrepriseId, String superAdminId, String motif) async {
+    final response = await http.put(
+      Uri.parse(
+          '${ApiConfig.baseUrl}/admin/entreprises/$entrepriseId/rejeter?superAdminId=$superAdminId'),
+      headers: ApiConfig.headers,
+      body: json.encode({'motif': motif}),
+    );
+    return Entreprise.fromJson(_decodeBody(response));
   }
 
   // ---------------- Utilisateurs ----------------

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../data/mock_data.dart';
+import '../../models/utilisateur.dart';
 import '../../theme/app_theme.dart';
 import '../accueil_screen.dart';
+import '../admin/admin_home_screen.dart';
+import 'enterprise_register_screen.dart';
 import 'register_screen.dart';
 
 /// Écran de connexion — reproduit fidèlement la maquette « 1 · Connexion » :
@@ -33,13 +36,19 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _chargement = true);
     try {
-      await ApiService.login(
+      final utilisateur = await ApiService.login(
         _identifiantController.text.trim(),
         _motDePasseController.text,
       );
       if (!mounted) return;
+      // Un Super Admin n'a pas sa place dans l'expérience de terrain
+      // (chantiers/tâches) : il est redirigé vers l'interface
+      // d'administration dédiée. Voir AdminHomeScreen.
+      final destination = utilisateur.role == RoleUtilisateur.superAdmin
+          ? const AdminHomeScreen()
+          : const AccueilScreen();
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AccueilScreen()),
+        MaterialPageRoute(builder: (_) => destination),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -211,6 +220,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const EnterpriseRegisterScreen()),
+                    ),
+                    child: const Text(
+                      'Inscrire mon entreprise',
+                      style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600, fontSize: 12.5),
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],

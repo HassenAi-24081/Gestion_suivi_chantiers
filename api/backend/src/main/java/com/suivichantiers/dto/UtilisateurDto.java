@@ -9,6 +9,7 @@ public record UtilisateurDto(
         String nom,
         String prenom,
         String role,
+        String entrepriseId,
         List<String> chantiersAssignes,
         String initiales,
         String email,

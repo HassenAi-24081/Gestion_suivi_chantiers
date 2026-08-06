@@ -1,0 +1,37 @@
+package com.suivichantiers.model.enums;
+
+/**
+ * Permissions applicatives, associées à un ou plusieurs rôles via la table
+ * de jointure role_permissions (voir Role#permissions et
+ * config.RolePermissionInitializer pour l'affectation par défaut).
+ */
+public enum Permission {
+
+    // Périmètre plateforme (Super Admin)
+    PLATEFORME_GERER,
+    ENTREPRISES_GERER,
+    ENTREPRISES_VALIDER,
+    UTILISATEURS_GERER_GLOBAL,
+
+    // Périmètre entreprise (Admin Entreprise)
+    ENTREPRISE_UTILISATEURS_GERER,
+    ENTREPRISE_PROJETS_GERER,
+
+    // Chantiers / tâches
+    CHANTIERS_CONSULTER,
+    CHANTIERS_GERER,
+    TACHES_CONSULTER,
+    TACHES_GERER,
+
+    // Rapports journaliers
+    RAPPORTS_CREER,
+    RAPPORTS_VALIDER,
+
+    // Dépenses
+    DEPENSES_CREER,
+    DEPENSES_VALIDER,
+
+    // Photos et alertes
+    PHOTOS_GERER,
+    ALERTES_CONSULTER
+}

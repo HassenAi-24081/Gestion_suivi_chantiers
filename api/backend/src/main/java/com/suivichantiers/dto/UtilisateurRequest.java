@@ -10,6 +10,7 @@ public record UtilisateurRequest(
         @NotBlank @Email String email,
         String telephone,
         @NotBlank String role,
+        String entrepriseId,
         Boolean actif
 ) {
 }

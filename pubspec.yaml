@@ -1,17 +1,21 @@
 name: suivi_chantiers
 description: Application mobile de suivi des chantiers (UI uniquement — le backend Spring Boot sera branché plus tard).
-publish_to: 'none'
+publish_to: "none"
 version: 0.1.0
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: ">=3.3.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.6
   intl: ^0.19.0
+  supabase_flutter: ^2.5.0
   firebase_core: ^4.11.0
+  firebase_storage: ^13.0.0
+  file_picker: ^8.1.2
+  url_launcher: ^6.3.1
 
   http: ^1.2.0
 

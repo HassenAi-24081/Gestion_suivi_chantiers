@@ -29,12 +29,33 @@ public final class DtoMapper {
                 u.getNom(),
                 u.getPrenom(),
                 EnumMapper.roleToDart(u.getRole() != null ? u.getRole().getNom() : null),
+                u.getEntreprise() != null ? u.getEntreprise().getId().toString() : null,
                 chantiersIds,
                 initiales(u.getNom(), u.getPrenom()),
                 u.getEmail(),
                 u.getTelephone(),
                 u.isActif(),
                 u.getDateCreation()
+        );
+    }
+
+    // ---------------- Entreprise ----------------
+
+    public static EntrepriseDto toDto(Entreprise e) {
+        return new EntrepriseDto(
+                e.getId().toString(),
+                e.getNom(),
+                e.getAdresse(),
+                e.getTelephone(),
+                e.getEmail(),
+                e.getDateCreation(),
+                e.getDocumentJustificatifUrl(),
+                e.getDocumentJustificatifNom(),
+                e.getDocumentSoumisLe(),
+                e.getStatutValidation().name(),
+                e.getValidePar() != null ? e.getValidePar().getId().toString() : null,
+                e.getDateValidation(),
+                e.getMotifRejet()
         );
     }
 

@@ -1,14 +1,26 @@
-enum RoleUtilisateur { chefChantier, conducteur, direction, client }
+/// Miroir de RoleType côté Spring Boot (model/enums/RoleType.java).
+///
+/// superAdmin est inclus ici pour permettre la désérialisation correcte
+/// d'un Utilisateur renvoyé par l'API (ex. listes côté admin web), mais ne
+/// doit JAMAIS être proposé comme choix dans l'app mobile : sa création
+/// est réservée à l'interface d'administration web dédiée (voir
+/// écran d'inscription — RegisterScreen exclut volontairement cette
+/// valeur de son sélecteur de rôle).
+enum RoleUtilisateur { superAdmin, adminEntreprise, chefChantier, conducteur, ingenieur, client }
 
 extension RoleUtilisateurX on RoleUtilisateur {
   String get label {
     switch (this) {
+      case RoleUtilisateur.superAdmin:
+        return 'Super Admin';
+      case RoleUtilisateur.adminEntreprise:
+        return 'Admin Entreprise';
       case RoleUtilisateur.chefChantier:
         return 'Chef de chantier';
       case RoleUtilisateur.conducteur:
         return 'Conducteur de travaux';
-      case RoleUtilisateur.direction:
-        return 'Direction';
+      case RoleUtilisateur.ingenieur:
+        return 'Ingénieur';
       case RoleUtilisateur.client:
         return 'Client';
     }
@@ -16,14 +28,17 @@ extension RoleUtilisateurX on RoleUtilisateur {
 }
 
 /// Entité Utilisateur — champs alignés sur le modèle de données (§9.1).
-/// Le rôle est modélisé ici comme une énumération fixe (4 valeurs) côté
-/// mobile ; côté Spring Boot il correspond à l'entité Rôle {id, nom}
-/// référencée par une clé étrangère, pour rester extensible côté serveur.
+/// Le rôle est modélisé ici comme une énumération fixe côté mobile ;
+/// côté Spring Boot il correspond à l'entité Rôle {id, nom} référencée par
+/// une clé étrangère, pour rester extensible côté serveur.
 class Utilisateur {
   final String id;
   final String nom;
   final String prenom;
   final RoleUtilisateur role;
+
+  /// Entreprise de rattachement (null uniquement pour un Super Admin).
+  final String? entrepriseId;
   final List<String> chantiersAssignes;
   final String initiales;
   final String email;
@@ -36,6 +51,7 @@ class Utilisateur {
     required this.nom,
     this.prenom = '',
     required this.role,
+    this.entrepriseId,
     required this.chantiersAssignes,
     required this.initiales,
     this.email = '',
@@ -50,6 +66,7 @@ class Utilisateur {
       nom: json['nom'] as String,
       prenom: json['prenom'] as String? ?? '',
       role: RoleUtilisateur.values.byName(json['role'] as String),
+      entrepriseId: json['entrepriseId'] as String?,
       chantiersAssignes: List<String>.from(json['chantiersAssignes'] ?? []),
       initiales: json['initiales'] as String,
       email: json['email'] as String? ?? '',
@@ -65,6 +82,7 @@ class Utilisateur {
         'email': email,
         'telephone': telephone,
         'role': role.name,
+        'entrepriseId': entrepriseId,
         'actif': actif,
       };
 
