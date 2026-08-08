@@ -12,19 +12,26 @@ import com.suivichantiers.model.Utilisateur;
 import com.suivichantiers.model.enums.RoleType;
 import com.suivichantiers.repository.EntrepriseRepository;
 import com.suivichantiers.repository.UtilisateurRepository;
+import com.suivichantiers.security.JwtService;
 import com.suivichantiers.util.EnumMapper;
+
+import io.micrometer.common.lang.NonNull;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Inscription et connexion — sans authentification/jeton : l'API est
- * ouverte, ces endpoints servent uniquement à créer un utilisateur et à
- * retrouver son profil à partir de son email/mot de passe.
+ * Inscription et connexion. Les mots de passe ne sont jamais stockés ni
+ * comparés en clair : ils sont hachés avec bcrypt (§13.3/§16.3) via
+ * {@link PasswordEncoder}. Une connexion réussie délivre un jeton JWT
+ * (§16.1) que le client doit renvoyer dans l'en-tête Authorization de
+ * chaque requête suivante — voir security.JwtAuthenticationFilter.
  *
  * inscrire() est le point d'entrée PUBLIC (app mobile + web classique) et
  * refuse explicitement la création d'un SUPER_ADMIN — voir
  * inscrireSuperAdmin(), réservé à AdminAuthController (interface
- * d'administration web uniquement).
+ * d'administration web uniquement, protégée par @PreAuthorize).
  */
 @Service
 public class AuthService {
@@ -32,13 +39,19 @@ public class AuthService {
     private final UtilisateurRepository utilisateurRepository;
     private final UtilisateurService utilisateurService;
     private final EntrepriseRepository entrepriseRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     public AuthService(UtilisateurRepository utilisateurRepository,
-                        UtilisateurService utilisateurService,
-                        EntrepriseRepository entrepriseRepository) {
+            UtilisateurService utilisateurService,
+            EntrepriseRepository entrepriseRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService) {
         this.utilisateurRepository = utilisateurRepository;
         this.utilisateurService = utilisateurService;
         this.entrepriseRepository = entrepriseRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     @Transactional
@@ -48,24 +61,20 @@ public class AuthService {
         if (role == RoleType.SUPER_ADMIN) {
             throw new AuthException(
                     "Le rôle Super Admin ne peut pas être créé via cette route publique ; " +
-                    "utilisez l'interface d'administration web dédiée.");
+                            "utilisez l'interface d'administration web dédiée.");
         }
 
         Utilisateur u = construire(request, role);
         Utilisateur enregistre = utilisateurRepository.save(u);
-        return AuthResponse.of(DtoMapper.toDto(enregistre));
+        return emettreReponse(enregistre);
     }
 
     /**
-     * Création d'un Super Admin. À n'appeler QUE depuis AdminAuthController,
-     * lui-même destiné exclusivement à l'interface d'administration web —
-     * jamais exposé à/consommé par l'application mobile.
-     *
-     * NB : tant qu'aucune couche d'authentification (JWT/Spring Security)
-     * n'est branchée sur ce projet, cette route n'est protégée qu'au niveau
-     * du routing/documentation. Une fois l'authentification en place, cette
-     * méthode doit en plus vérifier que l'appelant est lui-même déjà
-     * Super Admin avant de continuer.
+     * Création d'un Super Admin. Route réservée par
+     * {@code @PreAuthorize("hasAuthority('PLATEFORME_GERER')")} sur
+     * AdminAuthController : seul un Super Admin déjà authentifié peut en
+     * créer un autre. Le tout premier compte Super Admin doit être créé
+     * hors API (ex. script de seed / insertion directe en base).
      */
     @Transactional
     public AuthResponse inscrireSuperAdmin(RegisterRequest request) {
@@ -77,13 +86,13 @@ public class AuthService {
         u.setPrenom(request.prenom());
         u.setEmail(request.email());
         u.setTelephone(request.telephone());
-        u.setMotDePasse(request.motDePasse());
+        u.setMotDePasse(passwordEncoder.encode(request.motDePasse()));
         u.setRole(utilisateurService.trouverOuCreerRole(RoleType.SUPER_ADMIN));
         u.setEntreprise(null);
         u.setActif(true);
 
         Utilisateur enregistre = utilisateurRepository.save(u);
-        return AuthResponse.of(DtoMapper.toDto(enregistre));
+        return emettreReponse(enregistre);
     }
 
     private Utilisateur construire(RegisterRequest request, RoleType role) {
@@ -96,7 +105,7 @@ public class AuthService {
         u.setPrenom(request.prenom());
         u.setEmail(request.email());
         u.setTelephone(request.telephone());
-        u.setMotDePasse(request.motDePasse());
+        u.setMotDePasse(passwordEncoder.encode(request.motDePasse()));
         u.setRole(utilisateurService.trouverOuCreerRole(role));
 
         // Tous les rôles hors SUPER_ADMIN sont rattachés à une entreprise.
@@ -119,10 +128,15 @@ public class AuthService {
         if (!u.isActif()) {
             throw new AuthException("Ce compte a été désactivé");
         }
-        if (!u.getMotDePasse().equals(request.motDePasse())) {
+        if (!passwordEncoder.matches(request.motDePasse(), u.getMotDePasse())) {
             throw new AuthException("Email ou mot de passe incorrect");
         }
 
-        return AuthResponse.of(DtoMapper.toDto(u));
+        return emettreReponse(u);
+    }
+
+    private AuthResponse emettreReponse(@NonNull Utilisateur u) {
+        String token = jwtService.genererToken(u.getId(), u.getEmail(), u.getRole().getNom().name());
+        return AuthResponse.of(DtoMapper.toDto(u), token);
     }
 }

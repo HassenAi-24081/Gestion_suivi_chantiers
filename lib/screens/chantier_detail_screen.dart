@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:suivi_chantiers/models/rapport_journalier.dart';
 import 'package:suivi_chantiers/models/utilisateur.dart';
+import 'package:suivi_chantiers/models/permissions.dart';
 import '../data/mock_data.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
@@ -10,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/gantt_chart.dart';
 import 'rapport_journalier_screen.dart';
+import 'rapport_detail_screen.dart';
 import 'galerie_photos_screen.dart';
 import 'budget_screen.dart';
 
@@ -104,16 +106,18 @@ class _ChantierDetailScreenState extends State<ChantierDetailScreen> {
             ],
           ),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: AppColors.orange,
-          icon: const Icon(Icons.add_a_photo_outlined),
-          label: const Text('Rapport du jour'),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(
-                builder: (_) =>
-                    RapportJournalierScreen(chantierId: widget.chantierId)),
-          ),
-        ),
+        floatingActionButton: ApiService.utilisateurCourant.can(Permission.rapportsCreer)
+            ? FloatingActionButton.extended(
+                backgroundColor: AppColors.orange,
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: const Text('Rapport du jour'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          RapportJournalierScreen(chantierId: widget.chantierId)),
+                ),
+              )
+            : null,
         body: Column(
           children: [
             Container(
@@ -311,6 +315,12 @@ class _RapportsTabState extends State<_RapportsTab> {
           };
           return Card(
             child: ListTile(
+              onTap: () async {
+                final modifie = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(builder: (_) => RapportDetailScreen(rapport: r)),
+                );
+                if (modifie == true) _charger();
+              },
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               leading: CircleAvatar(

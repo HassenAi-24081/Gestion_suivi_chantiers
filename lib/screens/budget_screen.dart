@@ -10,7 +10,8 @@ class BudgetScreen extends StatefulWidget {
   final String chantierId;
   final bool embedded;
 
-  const BudgetScreen({super.key, required this.chantierId, this.embedded = false});
+  const BudgetScreen(
+      {super.key, required this.chantierId, this.embedded = false});
 
   @override
   State<BudgetScreen> createState() => _BudgetScreenState();
@@ -38,9 +39,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
     try {
       final chantier = await ApiService.fetchChantierById(widget.chantierId);
       final indicateurs = await ApiService.fetchIndicateurs(widget.chantierId);
-      final repartition = await ApiService.fetchRepartitionParCategorie(widget.chantierId);
-      final depenses = await ApiService.fetchDepensesDuChantier(widget.chantierId);
-      final enAttente = depenses.where((d) => d.statut == StatutDepense.enAttente).length;
+      final repartition =
+          await ApiService.fetchRepartitionParCategorie(widget.chantierId);
+      final depenses =
+          await ApiService.fetchDepensesDuChantier(widget.chantierId);
+      final enAttente =
+          depenses.where((d) => d.statut == StatutDepense.enAttente).length;
       if (!mounted) return;
       setState(() {
         _chantier = chantier;
@@ -52,7 +56,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Impossible de charger le budget.';
+        _erreur =
+            e is ApiException ? e.message : 'Impossible de charger le budget.';
         _chargement = false;
       });
     }
@@ -72,9 +77,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(_erreur ?? 'Budget indisponible.',
-                  textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textSecondary)),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
+              ElevatedButton(
+                  onPressed: _charger, child: const Text('Réessayer')),
             ],
           ),
         ),
@@ -83,7 +90,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
       final chantier = _chantier!;
       final indicateurs = _indicateurs!;
       final repartition = _repartition;
-      final fmt = NumberFormat.currency(locale: 'fr_FR', symbol: 'MRU', decimalDigits: 0);
+      final fmt = NumberFormat.currency(
+          locale: 'fr_FR', symbol: 'MRU', decimalDigits: 0);
 
       final budgetRealise = indicateurs.budgetRealise;
       final ecart = budgetRealise - chantier.budget;
@@ -102,16 +110,21 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 decoration: BoxDecoration(
                   color: AppColors.statusDanger.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.statusDanger.withValues(alpha: 0.3)),
+                  border: Border.all(
+                      color: AppColors.statusDanger.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.warning_amber_rounded, color: AppColors.statusDanger),
+                    const Icon(Icons.warning_amber_rounded,
+                        color: AppColors.statusDanger),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Seuil d\'alerte budgétaire dépassé (>${(chantier.seuilAlerteBudget * 100).toStringAsFixed(0)}% du budget prévu consommé).',
-                        style: const TextStyle(color: AppColors.statusDanger, fontSize: 12.5, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                            color: AppColors.statusDanger,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -123,14 +136,18 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Prévu vs réalisé', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    const Text('Prévu vs réalisé',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 15)),
                     const SizedBox(height: 4),
-                    Text(
+                    const Text(
                       'Le réalisé ne compte que les dépenses validées.',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                      style: TextStyle(
+                          fontSize: 11.5, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 16),
-                    _budgetBar('Budget prévu', chantier.budget, chantier.budget, AppColors.navy, fmt),
+                    _budgetBar('Budget prévu', chantier.budget, chantier.budget,
+                        AppColors.navy, fmt),
                     const SizedBox(height: 12),
                     _budgetBar(
                       'Budget réalisé',
@@ -143,12 +160,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Écart', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                        const Text('Écart',
+                            style: TextStyle(
+                                color: AppColors.textSecondary, fontSize: 12)),
                         Text(
                           '${ecart > 0 ? '+' : ''}${fmt.format(ecart)}',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: ecart > 0 ? AppColors.statusDanger : AppColors.statusOk,
+                            color: ecart > 0
+                                ? AppColors.statusDanger
+                                : AppColors.statusOk,
                           ),
                         ),
                       ],
@@ -164,17 +185,23 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Répartition par catégorie', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    const Text('Répartition par catégorie',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 15)),
                     const SizedBox(height: 4),
                     Text(
                       '$_depensesEnAttente dépense(s) en attente de validation, non comptabilisée(s) ci-dessous.',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                      style: const TextStyle(
+                          fontSize: 11.5, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 16),
                     if (repartition.isEmpty)
-                      const Text('Aucune dépense validée pour le moment.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13))
+                      const Text('Aucune dépense validée pour le moment.',
+                          style: TextStyle(
+                              color: AppColors.textSecondary, fontSize: 13))
                     else
-                      ...repartition.entries.map((e) => _categorieRow(e.key, e.value, budgetRealise, fmt)),
+                      ...repartition.entries.map((e) =>
+                          _categorieRow(e.key, e.value, budgetRealise, fmt)),
                   ],
                 ),
               ),
@@ -188,15 +215,20 @@ class _BudgetScreenState extends State<BudgetScreen> {
     return Scaffold(appBar: AppBar(title: const Text('Budget')), body: content);
   }
 
-  Widget _budgetBar(String label, double value, double max, Color color, NumberFormat fmt) {
+  Widget _budgetBar(
+      String label, double value, double max, Color color, NumberFormat fmt) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-            Text(fmt.format(value), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 13, color: AppColors.textSecondary)),
+            Text(fmt.format(value),
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           ],
         ),
         const SizedBox(height: 6),
@@ -213,7 +245,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
     );
   }
 
-  Widget _categorieRow(String categorie, double montant, double total, NumberFormat fmt) {
+  Widget _categorieRow(
+      String categorie, double montant, double total, NumberFormat fmt) {
     final pct = total == 0 ? 0.0 : montant / total;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -223,8 +256,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(categorie, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              Text(fmt.format(montant), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              Text(categorie,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(fmt.format(montant),
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary)),
             ],
           ),
           const SizedBox(height: 6),

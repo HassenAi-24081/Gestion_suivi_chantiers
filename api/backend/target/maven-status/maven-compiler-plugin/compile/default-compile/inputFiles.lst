@@ -64,6 +64,10 @@ C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\su
 C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\repository\RoleRepository.java
 C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\repository\TacheRepository.java
 C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\repository\UtilisateurRepository.java
+C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\security\AuthenticatedUser.java
+C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\security\JwtAuthenticationFilter.java
+C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\security\JwtService.java
+C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\security\SecurityConfig.java
 C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\service\AlerteService.java
 C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\service\AuthService.java
 C:\Users\hp\Desktop\My_Project\flutter\Stage_S4\api\backend\src\main\java\com\suivichantiers\service\ChantierService.java

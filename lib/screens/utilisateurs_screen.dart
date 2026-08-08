@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:suivi_chantiers/models/utilisateur.dart';
 import '../data/mock_data.dart';
 import '../theme/app_theme.dart';
+import 'auth/add_user.dart';
 
 /// Écran "Utilisateurs" — annuaire de tous les membres de l'entreprise,
 /// tous chantiers confondus. Auparavant seul un onglet "Équipe" existait
@@ -72,10 +73,12 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.orange,
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Ajout d'un utilisateur à venir.")),
+        tooltip: 'Ajouter un utilisateur',
+        onPressed: () async {
+          final cree = await Navigator.of(context).push<bool>(
+            MaterialPageRoute(builder: (_) => const AddUserScreen()),
           );
+          if (cree == true) _charger();
         },
         child: const Icon(Icons.add, color: Colors.white),
       ),

@@ -11,7 +11,11 @@ import com.suivichantiers.model.enums.RoleType;
 import com.suivichantiers.model.enums.TypeAlerte;
 import com.suivichantiers.repository.AlerteRepository;
 import com.suivichantiers.repository.ChantierRepository;
-import com.suivichantiers.util.EnumMapper;
+
+import jakarta.validation.constraints.NotNull;
+
+import org.springframework.lang.NonNull;
+// import com.suivichantiers.util.EnumMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,8 +41,7 @@ public class AlerteService {
     public AlerteService(
             AlerteRepository alerteRepository,
             ChantierRepository chantierRepository,
-            ChantierService chantierService
-    ) {
+            ChantierService chantierService) {
         this.alerteRepository = alerteRepository;
         this.chantierRepository = chantierRepository;
         this.chantierService = chantierService;
@@ -60,7 +63,7 @@ public class AlerteService {
     }
 
     @Transactional
-    public AlerteDto marquerLue(Long id) {
+    public AlerteDto marquerLue(@NonNull Long id) {
         Alerte a = alerteRepository.findById(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("Alerte", id));
         a.setLue(true);
@@ -73,7 +76,7 @@ public class AlerteService {
      * alerte équivalente non lue n'existe déjà (évite le spam de doublons).
      */
     @Transactional
-    public List<AlerteDto> genererPourChantier(Long chantierId) {
+    public List<AlerteDto> genererPourChantier(@NonNull Long chantierId) {
         Chantier chantier = chantierRepository.findById(chantierId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Chantier", chantierId));
 
@@ -104,7 +107,8 @@ public class AlerteService {
         return creees;
     }
 
-    private java.util.Optional<AlerteDto> creerSiAbsente(Chantier chantier, TypeAlerte type, double seuil, String message) {
+    private java.util.Optional<AlerteDto> creerSiAbsente(Chantier chantier, TypeAlerte type, double seuil,
+            String message) {
         boolean dejaPresente = alerteRepository.findByChantier_IdOrderByDateDeclenchementDesc(chantier.getId())
                 .stream()
                 .anyMatch(a -> a.getType() == type && !a.isLue());
@@ -129,7 +133,10 @@ public class AlerteService {
         return java.util.Optional.of(DtoMapper.toDto(alerteRepository.save(a)));
     }
 
-    /** §12.4 — destinataire selon le type : conducteur pour le retard, direction pour le budget. */
+    /**
+     * §12.4 — destinataire selon le type : conducteur pour le retard, direction
+     * pour le budget.
+     */
     private Utilisateur destinataire(Chantier chantier, TypeAlerte type) {
         RoleType roleVise = type == TypeAlerte.RETARD ? RoleType.CONDUCTEUR : RoleType.ADMIN_ENTREPRISE;
         return chantier.getEquipe().stream()

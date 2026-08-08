@@ -1,6 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+// import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/mock_data.dart';
 import '../../data/storage_service.dart';
 import '../../theme/app_theme.dart';
@@ -11,8 +11,9 @@ import '../../theme/app_theme.dart';
 /// AdminEntrepriseQueueScreen, côté interface d'administration).
 ///
 /// Une fois l'entreprise validée, l'ID renvoyé ici est celui à saisir dans
-/// le champ « ID entreprise » de l'écran de création de compte
-/// utilisateur (RegisterScreen).
+/// le champ « ID entreprise » de l'écran d'ajout d'utilisateur
+/// (AddUserScreen), pré-rempli lorsqu'un administrateur de cette
+/// entreprise y crée un nouveau membre.
 class EnterpriseRegisterScreen extends StatefulWidget {
   const EnterpriseRegisterScreen({super.key});
 
@@ -108,10 +109,10 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
             content: Text(e.message), backgroundColor: AppColors.statusDanger),
       );
     } catch (e, stackTrace) {
-      debugPrint('================ ERROR ================');
-      print(Supabase.instance.client.auth.currentUser);
-      debugPrint(e.toString());
-      debugPrintStack(stackTrace: stackTrace);
+      // debugPrint('================ ERROR ================');
+      // print(Supabase.instance.client.auth.currentUser);
+      // debugPrint(e.toString());
+      // debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
 
@@ -177,8 +178,9 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
                 decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.mail_outline_rounded, size: 20)),
                 validator: (v) {
-                  if (v == null || v.trim().isEmpty)
+                  if (v == null || v.trim().isEmpty) {
                     return "Veuillez saisir l'e-mail de l'entreprise";
+                  }
                   if (!v.contains('@')) return 'E-mail invalide';
                   return null;
                 },

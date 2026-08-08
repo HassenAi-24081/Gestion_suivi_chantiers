@@ -3,6 +3,8 @@ package com.suivichantiers.exception;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -32,6 +34,21 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleAuth(AuthException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ApiError.of(401, "Authentification échouée", ex.getMessage()));
+    }
+
+    /** Permission manquante (@PreAuthorize) — jeton valide mais rôle insuffisant (§16.2). */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiError.of(403, "Accès refusé",
+                        "Votre rôle ne dispose pas des permissions nécessaires pour cette action."));
+    }
+
+    /** Jeton absent/invalide/expiré, levée par le mécanisme Spring Security lui-même. */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ApiError.of(401, "Authentification requise", ex.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

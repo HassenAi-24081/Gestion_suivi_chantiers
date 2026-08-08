@@ -2,6 +2,9 @@ package com.suivichantiers.controller;
 
 import com.suivichantiers.dto.AlerteDto;
 import com.suivichantiers.service.AlerteService;
+
+import org.springframework.lang.NonNull;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,6 +19,7 @@ public class AlerteController {
         this.alerteService = alerteService;
     }
 
+    @PreAuthorize("hasAuthority('ALERTES_CONSULTER')")
     @GetMapping("/utilisateurs/{utilisateurId}/alertes")
     public List<AlerteDto> listerParUtilisateur(
             @PathVariable Long utilisateurId,
@@ -26,19 +30,22 @@ public class AlerteController {
                 : alerteService.listerParUtilisateur(utilisateurId);
     }
 
+    @PreAuthorize("hasAuthority('ALERTES_CONSULTER')")
     @GetMapping("/chantiers/{chantierId}/alertes")
     public List<AlerteDto> listerParChantier(@PathVariable Long chantierId) {
         return alerteService.listerParChantier(chantierId);
     }
 
     /** Recalcule les règles §12.2/12.3 pour le chantier et crée les alertes manquantes. */
+    @PreAuthorize("hasAnyAuthority('CHANTIERS_GERER','TACHES_GERER')")
     @PostMapping("/chantiers/{chantierId}/alertes/generer")
-    public List<AlerteDto> genererPourChantier(@PathVariable Long chantierId) {
+    public List<AlerteDto> genererPourChantier(@PathVariable @NonNull Long chantierId) {
         return alerteService.genererPourChantier(chantierId);
     }
 
+    @PreAuthorize("hasAuthority('ALERTES_CONSULTER')")
     @PatchMapping("/alertes/{id}/lue")
-    public AlerteDto marquerLue(@PathVariable Long id) {
+    public AlerteDto marquerLue(@PathVariable @NonNull Long id) {
         return alerteService.marquerLue(id);
     }
 }

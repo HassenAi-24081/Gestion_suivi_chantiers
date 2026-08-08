@@ -19,16 +19,21 @@ import '../models/utilisateur.dart';
 /// voir api/backend/src/main/resources/application.properties). Sur un
 /// appareil physique ou iOS, remplacer par l'adresse IP réelle du serveur.
 ///
-/// L'API n'est pas authentifiée : tous les endpoints sont ouverts, aucun
-/// jeton n'est requis ni envoyé.
+/// L'API est protégée par jeton JWT (§16.1) : chaque requête (hors
+/// /auth/login et /auth/register) doit porter l'en-tête
+/// `Authorization: Bearer <token>` — voir [ApiService.token] et [headers].
 class ApiConfig {
   ApiConfig._();
 
   static const String baseUrl = 'http://192.168.100.5:8081/api';
 
-  static const Map<String, String> headers = {
-    'Content-Type': 'application/json',
-  };
+  /// Jeton JWT courant, renseigné après [ApiService.login]/[ApiService.register].
+  static String? token;
+
+  static Map<String, String> get headers => {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
 }
 
 /// Exception levée pour toute réponse HTTP en erreur (4xx/5xx), avec le
@@ -82,6 +87,7 @@ class ApiService {
       body: json.encode({'email': email, 'motDePasse': motDePasse}),
     );
     final body = _decodeBody(response) as Map<String, dynamic>;
+    ApiConfig.token = body['token'] as String?;
     utilisateurCourant = Utilisateur.fromJson(body['utilisateur']);
     return utilisateurCourant!;
   }
@@ -109,12 +115,14 @@ class ApiService {
       }),
     );
     final body = _decodeBody(response) as Map<String, dynamic>;
+    ApiConfig.token = body['token'] as String?;
     utilisateurCourant = Utilisateur.fromJson(body['utilisateur']);
     return utilisateurCourant!;
   }
 
   static void deconnecter() {
     utilisateurCourant = null;
+    ApiConfig.token = null;
   }
 
   // ---------------- Entreprises ----------------

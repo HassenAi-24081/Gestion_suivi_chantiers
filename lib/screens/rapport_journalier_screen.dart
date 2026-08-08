@@ -1,13 +1,52 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../data/mock_data.dart';
+import '../data/storage_service.dart';
+import '../models/photo_chantier.dart';
+import '../models/rapport_journalier.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sync_banner.dart';
 
+/// Photo sélectionnée en étape 3, en cours ou déjà téléversée vers
+/// Supabase Storage (bucket `photos`). L'URL n'est connue qu'une fois le
+/// téléversement terminé ; jusque là on affiche la miniature locale avec
+/// un indicateur de progression.
+class _PhotoEnCours {
+  final XFile fichier;
+  bool enCours;
+  String? url;
+  String? erreur;
+
+  _PhotoEnCours({required this.fichier, this.enCours = true, this.url});
+}
+
 /// Formulaire guidé en étapes — objectif annoncé dans le concept :
-/// saisie complète en moins de 5 minutes, sauvegarde locale automatique,
-/// signature électronique, fonctionnement 100% hors ligne.
+/// saisie complète en moins de 5 minutes, signature électronique.
+///
+/// Utilisé pour deux cas :
+/// - Création (`rapportExistant` null) → POST /api/rapports.
+/// - Modification (`rapportExistant` fourni) → PUT /api/rapports/{id}.
+///   Le backend refuse toute modification si le rapport est déjà VALIDE
+///   (§ règle de gestion : un rapport approuvé est en lecture seule) ; on
+///   vérifie aussi côté client dès l'ouverture pour ne pas laisser
+///   l'utilisateur remplir un formulaire pour rien.
+///
+/// Les photos sont téléversées vers Supabase Storage puis rattachées au
+/// rapport via POST /api/photos (voir StorageService, ApiService).
 class RapportJournalierScreen extends StatefulWidget {
   final String chantierId;
-  const RapportJournalierScreen({super.key, required this.chantierId});
+  final RapportJournalier? rapportExistant;
+
+  const RapportJournalierScreen({
+    super.key,
+    required this.chantierId,
+    this.rapportExistant,
+  });
+
+  bool get estModification => rapportExistant != null;
 
   @override
   State<RapportJournalierScreen> createState() => _RapportJournalierScreenState();
@@ -15,17 +54,49 @@ class RapportJournalierScreen extends StatefulWidget {
 
 class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
   int _step = 0;
-  String _meteo = 'Ensoleillé';
-  double _effectif = 20;
-  final _incidentsController = TextEditingController();
-  bool _signe = false;
+  late String _meteo;
+  late double _effectif;
+  late final TextEditingController _incidentsController;
+  late final TextEditingController _observationsController;
+  late bool _signe;
   final List<Offset> _signaturePoints = [];
+
+  final List<_PhotoEnCours> _photos = [];
+  bool _envoiEnCours = false;
 
   static const _meteoOptions = ['Ensoleillé', 'Nuageux', 'Pluie', 'Vent de sable'];
 
   @override
+  void initState() {
+    super.initState();
+    final r = widget.rapportExistant;
+    _meteo = r != null && _meteoOptions.contains(r.meteo) ? r.meteo : _meteoOptions.first;
+    _effectif = (r?.effectif ?? 20).toDouble();
+    _incidentsController = TextEditingController(text: r?.incidents ?? '');
+    _observationsController = TextEditingController(text: r?.observations ?? '');
+    _signe = r?.signe ?? false;
+
+    // Garde-fou côté client : un rapport approuvé est en lecture seule.
+    // Le backend le refuserait de toute façon, mais autant éviter de
+    // laisser l'utilisateur remplir un formulaire voué à être rejeté.
+    if (r != null && r.statutValidation == StatutValidationRapport.valide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).pop(false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ce rapport a été approuvé : il est en lecture seule.'),
+            backgroundColor: AppColors.statusDanger,
+          ),
+        );
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _incidentsController.dispose();
+    _observationsController.dispose();
     super.dispose();
   }
 
@@ -37,23 +108,175 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
     }
   }
 
-  void _envoyer() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Rapport enregistré localement. Il sera synchronisé automatiquement au retour du réseau.'),
-        backgroundColor: AppColors.navy,
+  // ---------------- Photos : caméra / galerie / téléversement ----------------
+
+  Future<void> _ajouterPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppColors.radiusLg)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Ajouter une photo',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined, color: AppColors.navy),
+              title: const Text('Prendre une photo'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: AppColors.navy),
+              title: const Text('Choisir dans la galerie'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
-    Navigator.of(context).pop();
+
+    if (source == null) return;
+
+    final XFile? fichier = source == ImageSource.camera
+        ? await StorageService.prendrePhoto()
+        : await StorageService.choisirPhotoGalerie();
+    if (fichier == null) return;
+
+    final entree = _PhotoEnCours(fichier: fichier);
+    setState(() => _photos.add(entree));
+
+    try {
+      final url = await StorageService.televerserPhotoChantier(
+        fichier,
+        chantierId: widget.chantierId,
+      );
+      if (!mounted) return;
+      setState(() {
+        entree.enCours = false;
+        entree.url = url;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        entree.enCours = false;
+        entree.erreur = 'Échec du téléversement';
+      });
+    }
+  }
+
+  void _supprimerPhoto(_PhotoEnCours p) {
+    setState(() => _photos.remove(p));
+  }
+
+  // ---------------- Envoi du rapport ----------------
+
+  Future<void> _envoyer() async {
+    final utilisateur = ApiService.utilisateurCourant;
+    if (utilisateur == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Session expirée, veuillez vous reconnecter.'),
+          backgroundColor: AppColors.statusDanger,
+        ),
+      );
+      return;
+    }
+
+    if (_photos.any((p) => p.enCours)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Le téléversement des photos est encore en cours…'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _envoiEnCours = true);
+    try {
+      final existant = widget.rapportExistant;
+      final rapport = RapportJournalier(
+        id: existant?.id ?? '',
+        chantierId: widget.chantierId,
+        utilisateurId: existant?.utilisateurId ?? utilisateur.id,
+        date: existant?.date ?? DateTime.now(),
+        meteo: _meteo,
+        effectif: _effectif.toInt(),
+        incidents: _incidentsController.text.trim(),
+        observations: _observationsController.text.trim(),
+        signe: _signe,
+        statutSync: SyncStatus.synced,
+        statutValidation: existant?.statutValidation ?? StatutValidationRapport.brouillon,
+        avancementDuJour: existant?.avancementDuJour ?? 0,
+      );
+
+      final rapportEnregistre = widget.estModification
+          ? await ApiService.mettreAJourRapport(existant!.id, rapport)
+          : await ApiService.creerRapport(rapport);
+
+      // Rattache chaque photo téléversée avec succès au rapport.
+      for (final p in _photos) {
+        final url = p.url;
+        if (url == null) continue;
+        final photo = PhotoChantier(
+          id: '',
+          chantierId: widget.chantierId,
+          rapportId: rapportEnregistre.id,
+          tacheId: '',
+          tacheNom: '',
+          url: url,
+          latitude: 0,
+          longitude: 0,
+          horodatage: DateTime.now(),
+        );
+        await ApiService.creerPhoto(photo);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.estModification
+              ? 'Rapport mis à jour avec succès.'
+              : 'Rapport enregistré avec succès.'),
+          backgroundColor: AppColors.statusOk,
+        ),
+      );
+      Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.statusDanger),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de contacter le serveur. Vérifiez votre connexion.'),
+          backgroundColor: AppColors.statusDanger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _envoiEnCours = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Rapport journalier')),
+      appBar: AppBar(
+        title: Text(widget.estModification ? 'Modifier le rapport' : 'Rapport journalier'),
+      ),
       body: Column(
         children: [
-          const SyncBanner(status: SyncStatus.offline),
+          SyncBanner(status: _envoiEnCours ? SyncStatus.syncing : SyncStatus.offline),
           LinearProgressIndicator(
             value: (_step + 1) / 4,
             backgroundColor: AppColors.divider,
@@ -74,7 +297,7 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
                   if (_step > 0)
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => setState(() => _step--),
+                        onPressed: _envoiEnCours ? null : () => setState(() => _step--),
                         child: const Text('Précédent'),
                       ),
                     ),
@@ -82,8 +305,17 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
                   Expanded(
                     flex: 2,
                     child: ElevatedButton(
-                      onPressed: (_step == 3 && !_signe) ? null : _next,
-                      child: Text(_step < 3 ? 'Continuer' : 'Valider et signer'),
+                      onPressed: (_envoiEnCours || (_step == 3 && !_signe)) ? null : _next,
+                      child: _envoiEnCours
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2.4, color: Colors.white),
+                            )
+                          : Text(_step < 3
+                              ? 'Continuer'
+                              : (widget.estModification ? 'Enregistrer les modifications' : 'Valider et signer')),
                     ),
                   ),
                 ],
@@ -146,14 +378,31 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
         );
       case 1:
         return _StepWrapper(
-          title: 'Incidents',
+          title: 'Incidents & observations',
           subtitle: 'Étape 2 / 4',
-          child: TextField(
-            controller: _incidentsController,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              hintText: 'Décrire tout incident, arrêt de travail ou remarque particulière (facultatif)…',
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Incidents', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _incidentsController,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  hintText: 'Décrire tout incident, arrêt de travail ou remarque particulière (facultatif)…',
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text('Observations', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _observationsController,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  hintText: 'Observations générales sur la journée (facultatif)…',
+                ),
+              ),
+            ],
           ),
         );
       case 2:
@@ -164,22 +413,19 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Les photos prises seront géolocalisées et horodatées automatiquement.',
+                'Prenez une photo avec l\'appareil ou choisissez-en une dans la galerie. Elle sera téléversée immédiatement.',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 16),
               GridView.count(
                 shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
                 crossAxisCount: 3,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
                 children: [
-                  ...List.generate(2, (i) => _photoThumb()),
-                  DottedAddTile(onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Ouvre l\'appareil photo (branché plus tard).')),
-                    );
-                  }),
+                  ..._photos.map(_photoThumb),
+                  DottedAddTile(onTap: _ajouterPhoto),
                 ],
               ),
             ],
@@ -245,13 +491,57 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
     }
   }
 
-  Widget _photoThumb() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.navy.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Icon(Icons.image_outlined, color: AppColors.navy),
+  Widget _photoThumb(_PhotoEnCours p) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.file(
+            File(p.fichier.path),
+            fit: BoxFit.cover,
+          ),
+        ),
+        if (p.enCours)
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+              ),
+            ),
+          ),
+        if (p.erreur != null)
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.statusDanger.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Center(
+              child: Icon(Icons.error_outline, color: Colors.white, size: 20),
+            ),
+          ),
+        Positioned(
+          top: 2,
+          right: 2,
+          child: GestureDetector(
+            onTap: () => _supprimerPhoto(p),
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: const BoxDecoration(
+                color: Colors.black54,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.close, color: Colors.white, size: 14),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

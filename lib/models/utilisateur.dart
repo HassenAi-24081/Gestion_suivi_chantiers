@@ -4,8 +4,8 @@
 /// d'un Utilisateur renvoyé par l'API (ex. listes côté admin web), mais ne
 /// doit JAMAIS être proposé comme choix dans l'app mobile : sa création
 /// est réservée à l'interface d'administration web dédiée (voir
-/// écran d'inscription — RegisterScreen exclut volontairement cette
-/// valeur de son sélecteur de rôle).
+/// écran d'ajout d'utilisateur — AddUserScreen exclut volontairement
+/// cette valeur de son sélecteur de rôle).
 enum RoleUtilisateur { superAdmin, adminEntreprise, chefChantier, conducteur, ingenieur, client }
 
 extension RoleUtilisateurX on RoleUtilisateur {

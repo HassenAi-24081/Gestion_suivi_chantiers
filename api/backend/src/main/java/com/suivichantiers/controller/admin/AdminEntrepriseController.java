@@ -5,6 +5,7 @@ import com.suivichantiers.dto.EntrepriseRejetRequest;
 import com.suivichantiers.model.enums.StatutValidationEntreprise;
 import com.suivichantiers.service.EntrepriseService;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -13,14 +14,12 @@ import java.util.List;
  * Gestion des entreprises par le Super Admin : file d'attente de
  * validation des documents justificatifs, validation, rejet.
  *
- * Voir la remarque de sécurité dans AdminAuthController : ces routes
- * doivent être protégées (Super Admin authentifié) avant mise en
- * production. En attendant, superAdminId est passé explicitement en
- * paramètre par l'appelant (interface web) ; il sera remplacé par
- * l'utilisateur authentifié une fois la couche de sécurité en place.
+ * Protégé par @PreAuthorize("hasAuthority('ENTREPRISES_VALIDER')") : accessible
+ * uniquement à un Super Admin authentifié (jeton JWT valide).
  */
 @RestController
 @RequestMapping("/api/admin/entreprises")
+@PreAuthorize("hasAuthority('ENTREPRISES_VALIDER')")
 public class AdminEntrepriseController {
 
     private final EntrepriseService entrepriseService;

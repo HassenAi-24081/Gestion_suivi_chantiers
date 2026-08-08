@@ -4,6 +4,7 @@ import com.suivichantiers.dto.EntrepriseDto;
 import com.suivichantiers.dto.EntrepriseRequest;
 import com.suivichantiers.service.EntrepriseService;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -26,6 +27,7 @@ public class EntrepriseController {
         this.entrepriseService = entrepriseService;
     }
 
+    @PreAuthorize("hasAnyAuthority('ENTREPRISES_GERER','ENTREPRISES_VALIDER')")
     @GetMapping
     public List<EntrepriseDto> lister() {
         return entrepriseService.lister();
@@ -36,6 +38,7 @@ public class EntrepriseController {
         return ResponseEntity.status(HttpStatus.CREATED).body(entrepriseService.creer(request));
     }
 
+    @PreAuthorize("hasAnyAuthority('ENTREPRISES_GERER','ENTREPRISES_VALIDER','ENTREPRISE_UTILISATEURS_GERER')")
     @GetMapping("/{id}")
     public EntrepriseDto obtenir(@PathVariable Long id) {
         return entrepriseService.obtenirParId(id);

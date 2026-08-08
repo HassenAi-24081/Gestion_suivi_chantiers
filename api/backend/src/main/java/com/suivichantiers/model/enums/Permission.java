@@ -24,6 +24,7 @@ public enum Permission {
     TACHES_GERER,
 
     // Rapports journaliers
+    RAPPORTS_CONSULTER,
     RAPPORTS_CREER,
     RAPPORTS_VALIDER,
 

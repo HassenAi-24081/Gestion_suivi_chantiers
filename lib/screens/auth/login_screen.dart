@@ -5,7 +5,7 @@ import '../../theme/app_theme.dart';
 import '../accueil_screen.dart';
 import '../admin/admin_home_screen.dart';
 import 'enterprise_register_screen.dart';
-import 'register_screen.dart';
+import 'add_user.dart';
 
 /// Écran de connexion — reproduit fidèlement la maquette « 1 · Connexion » :
 /// fond blanc, logo dans un carré arrondi bleu marine, champs à libellé
@@ -53,13 +53,15 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.statusDanger),
+        SnackBar(
+            content: Text(e.message), backgroundColor: AppColors.statusDanger),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Impossible de contacter le serveur. Vérifiez votre connexion.'),
+          content: Text(
+              'Impossible de contacter le serveur. Vérifiez votre connexion.'),
           backgroundColor: AppColors.statusDanger,
         ),
       );
@@ -91,7 +93,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: AppColors.navy,
                         borderRadius: BorderRadius.circular(22),
                       ),
-                      child: const Icon(Icons.home_work_outlined, color: Colors.white, size: 36),
+                      child: const Icon(Icons.home_work_outlined,
+                          color: Colors.white, size: 36),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -108,41 +111,48 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Text(
                     'Suivi de chantiers en temps réel',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12.5),
                   ),
                   const SizedBox(height: 36),
-
                   _fieldLabel('E-mail ou téléphone'),
                   TextFormField(
                     controller: _identifiantController,
                     keyboardType: TextInputType.emailAddress,
-                    style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+                    style: const TextStyle(
+                        fontSize: 14, color: AppColors.textPrimary),
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
                       hintText: 'conducteur@btpmauritanie.mr',
                     ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Veuillez saisir votre identifiant' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Veuillez saisir votre identifiant'
+                        : null,
                   ),
                   const SizedBox(height: 16),
-
                   _fieldLabel('Mot de passe'),
                   TextFormField(
                     controller: _motDePasseController,
                     obscureText: !_motDePasseVisible,
-                    style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+                    style: const TextStyle(
+                        fontSize: 14, color: AppColors.textPrimary),
                     decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                      prefixIcon:
+                          const Icon(Icons.lock_outline_rounded, size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _motDePasseVisible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          _motDePasseVisible
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                           size: 20,
                         ),
-                        onPressed: () => setState(() => _motDePasseVisible = !_motDePasseVisible),
+                        onPressed: () => setState(
+                            () => _motDePasseVisible = !_motDePasseVisible),
                       ),
                     ),
-                    validator: (v) =>
-                        (v == null || v.isEmpty) ? 'Veuillez saisir votre mot de passe' : null,
+                    validator: (v) => (v == null || v.isEmpty)
+                        ? 'Veuillez saisir votre mot de passe'
+                        : null,
                   ),
                   Align(
                     alignment: Alignment.centerRight,
@@ -156,7 +166,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         onPressed: () {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Réinitialisation du mot de passe à venir.')),
+                            const SnackBar(
+                                content: Text(
+                                    'Réinitialisation du mot de passe à venir.')),
                           );
                         },
                         child: const Text('Mot de passe oublié ?'),
@@ -164,70 +176,71 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-
                   ElevatedButton(
                     onPressed: _chargement ? null : _seConnecter,
                     child: _chargement
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.4, color: Colors.white),
                           )
                         : const Text('Se connecter'),
                   ),
-
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 22),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 22),
                     child: Row(
-                      children: const [
+                      children: [
                         Expanded(child: Divider(color: AppColors.divider)),
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: 10),
-                          child: Text('ou', style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+                          child: Text('ou',
+                              style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11)),
                         ),
                         Expanded(child: Divider(color: AppColors.divider)),
                       ],
                     ),
                   ),
-
-                  Row(
+                  const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.verified_user_outlined, size: 14, color: AppColors.statusOk),
+                    children: [
+                      Icon(Icons.verified_user_outlined,
+                          size: 14, color: AppColors.statusOk),
                       SizedBox(width: 6),
                       Text(
                         'Connexion sécurisée',
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
+                        style: TextStyle(
+                            color: AppColors.textSecondary, fontSize: 11.5),
                       ),
                     ],
                   ),
                   const SizedBox(height: 20),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text(
-                        'Pas encore de compte ?',
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                        ),
-                        child: const Text(
-                          'Créer un compte',
-                          style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700, fontSize: 12.5),
-                        ),
-                      ),
-                    ],
-                  ),
                   TextButton(
                     onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const EnterpriseRegisterScreen()),
+                      MaterialPageRoute(
+                          builder: (_) => const EnterpriseRegisterScreen()),
                     ),
                     child: const Text(
                       'Inscrire mon entreprise',
-                      style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600, fontSize: 12.5),
+                      style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AddUserScreen()),
+                    ),
+                    child: const Text(
+                      'Inscrire un utilisateur',
+                      style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5),
                     ),
                   ),
                   const SizedBox(height: 12),

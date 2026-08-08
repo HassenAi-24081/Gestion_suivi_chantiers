@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
+import '../models/permissions.dart';
 import '../theme/app_theme.dart';
 import '../widgets/chantier_card.dart';
 import '../widgets/sync_banner.dart';
 import 'chantier_detail_screen.dart';
+import 'creer_chantier_screen.dart';
 import 'dashboard_screen.dart';
 import 'profile_screen.dart';
 import 'taches_screen.dart';
@@ -114,6 +116,20 @@ class _AccueilScreenState extends State<AccueilScreen> {
         ],
       ),
       body: body,
+      floatingActionButton: (_navIndex == 0 && ApiService.utilisateurCourant.can(Permission.chantiersGerer))
+          ? FloatingActionButton.extended(
+              backgroundColor: AppColors.orange,
+              icon: const Icon(Icons.add, color: Colors.white),
+              label: const Text('Créer un chantier',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              onPressed: () async {
+                final cree = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(builder: (_) => const CreerChantierScreen()),
+                );
+                if (cree == true) _charger();
+              },
+            )
+          : null,
       bottomNavigationBar: _buildBottomNav(),
     );
   }

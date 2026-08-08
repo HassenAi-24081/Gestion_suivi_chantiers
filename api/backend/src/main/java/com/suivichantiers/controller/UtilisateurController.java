@@ -4,6 +4,7 @@ import com.suivichantiers.dto.UtilisateurDto;
 import com.suivichantiers.dto.UtilisateurRequest;
 import com.suivichantiers.service.UtilisateurService;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,6 +20,7 @@ public class UtilisateurController {
         this.utilisateurService = utilisateurService;
     }
 
+    @PreAuthorize("hasAnyAuthority('ENTREPRISE_UTILISATEURS_GERER','UTILISATEURS_GERER_GLOBAL')")
     @GetMapping
     public List<UtilisateurDto> lister() {
         return utilisateurService.listerTous();
@@ -29,11 +31,13 @@ public class UtilisateurController {
         return utilisateurService.obtenirParId(id);
     }
 
+    @PreAuthorize("hasAnyAuthority('ENTREPRISE_UTILISATEURS_GERER','UTILISATEURS_GERER_GLOBAL')")
     @PutMapping("/{id}")
     public UtilisateurDto mettreAJour(@PathVariable Long id, @Valid @RequestBody UtilisateurRequest request) {
         return utilisateurService.mettreAJour(id, request);
     }
 
+    @PreAuthorize("hasAnyAuthority('ENTREPRISE_UTILISATEURS_GERER','UTILISATEURS_GERER_GLOBAL')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {
         utilisateurService.supprimer(id);

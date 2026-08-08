@@ -6,6 +6,7 @@ import '../models/tache.dart';
 import '../models/utilisateur.dart';
 import '../theme/app_theme.dart';
 import 'chantier_detail_screen.dart';
+import 'creer_tache_screen.dart';
 
 /// Écran "Tâches" — vue transversale de toutes les tâches, tous chantiers
 /// confondus. N'existait pas encore : les tâches n'étaient visibles que
@@ -41,8 +42,8 @@ class _TachesScreenState extends State<TachesScreen> {
     try {
       final chantiers = await ApiService.fetchChantiers();
       final utilisateurs = await ApiService.fetchUtilisateurs();
-      final tachesParChantier =
-          await Future.wait(chantiers.map((c) => ApiService.fetchTachesDuChantier(c.id)));
+      final tachesParChantier = await Future.wait(
+          chantiers.map((c) => ApiService.fetchTachesDuChantier(c.id)));
       final toutes = tachesParChantier.expand((t) => t).toList();
       if (!mounted) return;
       setState(() {
@@ -54,7 +55,8 @@ class _TachesScreenState extends State<TachesScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Impossible de charger les tâches.';
+        _erreur =
+            e is ApiException ? e.message : 'Impossible de charger les tâches.';
         _chargement = false;
       });
     }
@@ -70,6 +72,29 @@ class _TachesScreenState extends State<TachesScreen> {
         return AppColors.statusWarning;
       case TachePriorite.critique:
         return AppColors.statusDanger;
+    }
+  }
+
+  Future<void> _ouvrirCreationTache() async {
+    if (_chantiersParId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Aucun chantier disponible pour créer une tâche.'),
+          backgroundColor: AppColors.statusDanger,
+        ),
+      );
+      return;
+    }
+    final cree = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CreerTacheScreen(
+          chantiers: _chantiersParId.values.toList(),
+          utilisateurs: _utilisateursParId.values.toList(),
+        ),
+      ),
+    );
+    if (cree == true) {
+      _charger();
     }
   }
 
@@ -94,6 +119,12 @@ class _TachesScreenState extends State<TachesScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tâches')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _chargement ? null : _ouvrirCreationTache,
+        icon: const Icon(Icons.add),
+        label: const Text('Créer une tâche'),
+        backgroundColor: AppColors.orange,
+      ),
       body: Column(
         children: [
           Container(
@@ -126,25 +157,33 @@ class _TachesScreenState extends State<TachesScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+                              Text(_erreur!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      color: AppColors.textSecondary)),
                               const SizedBox(height: 16),
-                              ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
+                              ElevatedButton(
+                                  onPressed: _charger,
+                                  child: const Text('Réessayer')),
                             ],
                           ),
                         ),
                       )
                     : taches.isEmpty
-                        ? const Center(child: Text('Aucune tâche pour ce filtre.'))
+                        ? const Center(
+                            child: Text('Aucune tâche pour ce filtre.'))
                         : RefreshIndicator(
                             onRefresh: _charger,
                             child: ListView.separated(
                               padding: const EdgeInsets.all(16),
                               itemCount: taches.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
                               itemBuilder: (context, i) {
                                 final t = taches[i];
                                 final chantier = _chantiersParId[t.chantierId];
-                                final responsable = _utilisateursParId[t.responsableId];
+                                final responsable =
+                                    _utilisateursParId[t.responsableId];
 
                                 return Card(
                                   child: InkWell(
@@ -158,7 +197,8 @@ class _TachesScreenState extends State<TachesScreen> {
                                     child: Padding(
                                       padding: const EdgeInsets.all(14),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
@@ -166,7 +206,8 @@ class _TachesScreenState extends State<TachesScreen> {
                                                 width: 4,
                                                 height: 34,
                                                 decoration: BoxDecoration(
-                                                  color: _prioriteColor(t.priorite),
+                                                  color: _prioriteColor(
+                                                      t.priorite),
                                                   borderRadius:
                                                       BorderRadius.circular(4),
                                                 ),
@@ -179,32 +220,38 @@ class _TachesScreenState extends State<TachesScreen> {
                                                   children: [
                                                     Text(t.titre,
                                                         style: const TextStyle(
-                                                            fontWeight: FontWeight.w700,
+                                                            fontWeight:
+                                                                FontWeight.w700,
                                                             fontSize: 14)),
                                                     const SizedBox(height: 2),
                                                     Text(
                                                       chantier?.nom ?? '—',
                                                       style: const TextStyle(
                                                           fontSize: 12,
-                                                          color:
-                                                              AppColors.textSecondary),
+                                                          color: AppColors
+                                                              .textSecondary),
                                                     ),
                                                   ],
                                                 ),
                                               ),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                    horizontal: 8, vertical: 4),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 4),
                                                 decoration: BoxDecoration(
-                                                  color: _prioriteColor(t.priorite)
-                                                      .withValues(alpha: 0.12),
+                                                  color:
+                                                      _prioriteColor(t.priorite)
+                                                          .withValues(
+                                                              alpha: 0.12),
                                                   borderRadius:
                                                       BorderRadius.circular(20),
                                                 ),
                                                 child: Text(
                                                   t.priorite.label,
                                                   style: TextStyle(
-                                                    color: _prioriteColor(t.priorite),
+                                                    color: _prioriteColor(
+                                                        t.priorite),
                                                     fontSize: 10.5,
                                                     fontWeight: FontWeight.w700,
                                                   ),
@@ -214,13 +261,16 @@ class _TachesScreenState extends State<TachesScreen> {
                                           ),
                                           const SizedBox(height: 12),
                                           ClipRRect(
-                                            borderRadius: BorderRadius.circular(6),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
                                             child: LinearProgressIndicator(
                                               value: t.avancement / 100,
                                               minHeight: 7,
-                                              backgroundColor: AppColors.divider,
-                                              valueColor: AlwaysStoppedAnimation(
-                                                  _statutColor(t.statut)),
+                                              backgroundColor:
+                                                  AppColors.divider,
+                                              valueColor:
+                                                  AlwaysStoppedAnimation(
+                                                      _statutColor(t.statut)),
                                             ),
                                           ),
                                           const SizedBox(height: 8),
@@ -230,16 +280,18 @@ class _TachesScreenState extends State<TachesScreen> {
                                             children: [
                                               Row(
                                                 children: [
-                                                  Icon(Icons.event_outlined,
+                                                  const Icon(
+                                                      Icons.event_outlined,
                                                       size: 13,
-                                                      color: AppColors.textSecondary),
+                                                      color: AppColors
+                                                          .textSecondary),
                                                   const SizedBox(width: 4),
                                                   Text(
                                                     '${fmt.format(t.dateDebut)} → ${fmt.format(t.dateFin)}',
                                                     style: const TextStyle(
                                                         fontSize: 11,
-                                                        color:
-                                                            AppColors.textSecondary),
+                                                        color: AppColors
+                                                            .textSecondary),
                                                   ),
                                                 ],
                                               ),
@@ -248,34 +300,41 @@ class _TachesScreenState extends State<TachesScreen> {
                                                   children: [
                                                     CircleAvatar(
                                                       radius: 9,
-                                                      backgroundColor: AppColors.navy,
+                                                      backgroundColor:
+                                                          AppColors.navy,
                                                       child: Text(
                                                         responsable.initiales,
                                                         style: const TextStyle(
                                                             color: Colors.white,
                                                             fontSize: 9,
                                                             fontWeight:
-                                                                FontWeight.w700),
+                                                                FontWeight
+                                                                    .w700),
                                                       ),
                                                     ),
                                                     const SizedBox(width: 6),
                                                     Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                              horizontal: 8,
-                                                              vertical: 3),
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 3),
                                                       decoration: BoxDecoration(
-                                                        color: _statutColor(t.statut)
-                                                            .withValues(alpha: 0.12),
+                                                        color: _statutColor(
+                                                                t.statut)
+                                                            .withValues(
+                                                                alpha: 0.12),
                                                         borderRadius:
-                                                            BorderRadius.circular(20),
+                                                            BorderRadius
+                                                                .circular(20),
                                                       ),
                                                       child: Text(
                                                         t.statut.label,
                                                         style: TextStyle(
-                                                          color: _statutColor(t.statut),
+                                                          color: _statutColor(
+                                                              t.statut),
                                                           fontSize: 10.5,
-                                                          fontWeight: FontWeight.w700,
+                                                          fontWeight:
+                                                              FontWeight.w700,
                                                         ),
                                                       ),
                                                     ),

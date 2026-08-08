@@ -2,26 +2,31 @@ import 'package:flutter/material.dart';
 import '../../data/mock_data.dart';
 import '../../models/utilisateur.dart';
 import '../../theme/app_theme.dart';
-import 'enterprise_register_screen.dart';
 
-/// Écran de création de compte — même langage visuel que l'écran de
-/// connexion : libellés discrets en majuscules au-dessus de champs gris
-/// clair, bouton plein en pilule.
-class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+/// Écran "Ajouter un utilisateur" — anciennement l'écran d'auto-inscription
+/// (RegisterScreen). Déplacé et adapté pour être utilisé par un
+/// administrateur (Admin Entreprise / Conducteur) depuis UtilisateursScreen,
+/// plutôt que par la personne qui crée elle-même son compte.
+///
+/// Les champs et la logique de création restent ceux de l'inscription
+/// d'origine ; seuls l'intitulé, le texte d'introduction, le libellé du
+/// bouton et l'ID entreprise (pré-rempli avec celle de l'administrateur
+/// connecté) ont été adaptés à ce nouvel usage.
+class AddUserScreen extends StatefulWidget {
+  const AddUserScreen({super.key});
 
   @override
-  State<RegisterScreen> createState() => _RegisterScreenState();
+  State<AddUserScreen> createState() => _AddUserScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen> {
+class _AddUserScreenState extends State<AddUserScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nomController = TextEditingController();
   final _emailController = TextEditingController();
   final _telephoneController = TextEditingController();
   final _motDePasseController = TextEditingController();
   final _confirmationController = TextEditingController();
-  final _entrepriseIdController = TextEditingController();
+  late final TextEditingController _entrepriseIdController;
   RoleUtilisateur _role = RoleUtilisateur.chefChantier;
   bool _chargement = false;
 
@@ -29,8 +34,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// est réservée à l'interface d'administration web dédiée. On l'exclut
   /// donc explicitement des choix proposés ici, même si l'énumération
   /// RoleUtilisateur le contient (pour la désérialisation côté API).
-  static final List<RoleUtilisateur> _rolesDisponibles =
-      RoleUtilisateur.values.where((r) => r != RoleUtilisateur.superAdmin).toList();
+  static final List<RoleUtilisateur> _rolesDisponibles = RoleUtilisateur.values
+      .where((r) => r != RoleUtilisateur.superAdmin)
+      .toList();
+
+  @override
+  void initState() {
+    super.initState();
+    // Pré-remplit avec l'entreprise de l'administrateur connecté : le
+    // nouvel utilisateur est créé au sein de la même entreprise.
+    _entrepriseIdController = TextEditingController(
+      text: ApiService.utilisateurCourant?.entrepriseId ?? '',
+    );
+  }
 
   @override
   void dispose() {
@@ -43,7 +59,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _creerCompte() async {
+  Future<void> _creerUtilisateur() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _chargement = true);
     try {
@@ -58,21 +74,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Compte créé. Vous pouvez maintenant vous connecter.'),
+          content: Text('Utilisateur créé avec succès.'),
           backgroundColor: AppColors.statusOk,
         ),
       );
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.statusDanger),
+        SnackBar(
+            content: Text(e.message), backgroundColor: AppColors.statusDanger),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Impossible de contacter le serveur. Vérifiez votre connexion.'),
+          content: Text(
+              'Impossible de contacter le serveur. Vérifiez votre connexion.'),
           backgroundColor: AppColors.statusDanger,
         ),
       );
@@ -85,7 +103,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Créer un compte')),
+      appBar: AppBar(title: const Text('Ajouter un utilisateur')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -94,115 +112,112 @@ class _RegisterScreenState extends State<RegisterScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Renseignez vos informations pour rejoindre l\'espace de suivi de vos chantiers.',
+                'Renseignez les informations du nouveau membre de votre entreprise.',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 24),
-
               _fieldLabel('Nom complet'),
               TextFormField(
                 controller: _nomController,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.badge_outlined, size: 20)),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Veuillez saisir votre nom' : null,
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.badge_outlined, size: 20)),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Veuillez saisir le nom'
+                    : null,
               ),
               const SizedBox(height: 16),
-
               _fieldLabel('E-mail'),
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.mail_outline_rounded, size: 20)),
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.mail_outline_rounded, size: 20)),
                 validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Veuillez saisir votre e-mail';
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Veuillez saisir un e-mail';
+                  }
                   if (!v.contains('@')) return 'E-mail invalide';
                   return null;
                 },
               ),
               const SizedBox(height: 16),
-
               _fieldLabel('Téléphone'),
               TextFormField(
                 controller: _telephoneController,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.phone_outlined, size: 20)),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Veuillez saisir votre téléphone' : null,
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.phone_outlined, size: 20)),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Veuillez saisir le téléphone'
+                    : null,
               ),
               const SizedBox(height: 16),
-
               _fieldLabel('Rôle'),
               DropdownButtonFormField<RoleUtilisateur>(
-                value: _role,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.work_outline_rounded, size: 20)),
+                initialValue: _role,
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.work_outline_rounded, size: 20)),
                 items: _rolesDisponibles
-                    .map((r) => DropdownMenuItem(value: r, child: Text(r.label)))
+                    .map(
+                        (r) => DropdownMenuItem(value: r, child: Text(r.label)))
                     .toList(),
                 onChanged: (v) => setState(() => _role = v ?? _role),
               ),
               const SizedBox(height: 16),
-
               _fieldLabel('ID entreprise'),
               TextFormField(
                 controller: _entrepriseIdController,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.apartment_outlined, size: 20),
-                  helperText: "Fourni après l'inscription de votre entreprise sur la plateforme",
+                  helperText: "Pré-rempli avec votre entreprise",
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? "Veuillez saisir l'ID de votre entreprise" : null,
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const EnterpriseRegisterScreen()),
-                  ),
-                  child: const Text('Pas encore inscrite ? Inscrire mon entreprise'),
-                ),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? "Veuillez saisir l'ID de l'entreprise"
+                    : null,
               ),
               const SizedBox(height: 16),
-
-              _fieldLabel('Mot de passe'),
+              _fieldLabel('Mot de passe temporaire'),
               TextFormField(
                 controller: _motDePasseController,
                 obscureText: true,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.lock_outline_rounded, size: 20)),
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 20)),
                 validator: (v) {
-                  if (v == null || v.isEmpty) return 'Veuillez saisir un mot de passe';
+                  if (v == null || v.isEmpty) {
+                    return 'Veuillez saisir un mot de passe';
+                  }
                   if (v.length < 6) return 'Au moins 6 caractères';
                   return null;
                 },
               ),
               const SizedBox(height: 16),
-
               _fieldLabel('Confirmer le mot de passe'),
               TextFormField(
                 controller: _confirmationController,
                 obscureText: true,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.lock_outline_rounded, size: 20)),
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 20)),
                 validator: (v) {
-                  if (v != _motDePasseController.text) return 'Les mots de passe ne correspondent pas';
+                  if (v != _motDePasseController.text) {
+                    return 'Les mots de passe ne correspondent pas';
+                  }
                   return null;
                 },
               ),
               const SizedBox(height: 28),
-
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _chargement ? null : _creerCompte,
+                  onPressed: _chargement ? null : _creerUtilisateur,
                   child: _chargement
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.4, color: Colors.white),
                         )
-                      : const Text('Créer mon compte'),
+                      : const Text("Créer l'utilisateur"),
                 ),
               ),
               const SizedBox(height: 12),

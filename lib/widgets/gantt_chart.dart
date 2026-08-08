@@ -15,7 +15,8 @@ class GanttChart extends StatefulWidget {
   /// l'infobulle.
   final Map<String, Utilisateur> utilisateursParId;
 
-  const GanttChart({super.key, required this.taches, this.utilisateursParId = const {}});
+  const GanttChart(
+      {super.key, required this.taches, this.utilisateursParId = const {}});
 
   @override
   State<GanttChart> createState() => _GanttChartState();
@@ -30,8 +31,12 @@ class _GanttChartState extends State<GanttChart> {
       return const Center(child: Text('Aucune tâche planifiée.'));
     }
 
-    final start = widget.taches.map((t) => t.dateDebut).reduce((a, b) => a.isBefore(b) ? a : b);
-    final end = widget.taches.map((t) => t.dateFin).reduce((a, b) => a.isAfter(b) ? a : b);
+    final start = widget.taches
+        .map((t) => t.dateDebut)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final end = widget.taches
+        .map((t) => t.dateFin)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
     final totalDays = end.difference(start).inDays + 1;
     const rowHeight = 52.0;
     const labelWidth = 140.0;
@@ -39,13 +44,16 @@ class _GanttChartState extends State<GanttChart> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Row(
             children: [
-              Icon(Icons.pinch_outlined, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 6),
-              Text('Pincez pour zoomer', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              Icon(Icons.pinch_outlined,
+                  size: 14, color: AppColors.textSecondary),
+              SizedBox(width: 6),
+              Text('Pincez pour zoomer',
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             ],
           ),
         ),
@@ -72,12 +80,14 @@ class _GanttChartState extends State<GanttChart> {
                           SizedBox(
                             width: labelWidth,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
                               child: Text(
                                 t.titre,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ),
@@ -86,15 +96,25 @@ class _GanttChartState extends State<GanttChart> {
                               children: [
                                 Positioned.fill(
                                   child: CustomPaint(
-                                    painter: _GridPainter(dayWidth: _dayWidth, totalDays: totalDays),
+                                    painter: _GridPainter(
+                                        dayWidth: _dayWidth,
+                                        totalDays: totalDays),
                                   ),
                                 ),
                                 Positioned(
-                                  left: t.dateDebut.difference(start).inDays * _dayWidth,
+                                  left: t.dateDebut.difference(start).inDays *
+                                      _dayWidth,
                                   top: 12,
-                                  width: (t.dateFin.difference(t.dateDebut).inDays + 1) * _dayWidth,
+                                  width: (t.dateFin
+                                              .difference(t.dateDebut)
+                                              .inDays +
+                                          1) *
+                                      _dayWidth,
                                   height: 28,
-                                  child: _TacheBar(tache: t, utilisateursParId: widget.utilisateursParId),
+                                  child: _TacheBar(
+                                      tache: t,
+                                      utilisateursParId:
+                                          widget.utilisateursParId),
                                 ),
                               ],
                             ),
@@ -121,7 +141,8 @@ class _TacheBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final done = tache.avancement >= 100;
     final color = done ? AppColors.statusOk : AppColors.orange;
-    final responsable = utilisateursParId[tache.responsableId]?.nomComplet ?? 'Non assigné';
+    final responsable =
+        utilisateursParId[tache.responsableId]?.nomComplet ?? 'Non assigné';
     return Tooltip(
       message:
           '${tache.titre}\n${DateFormat('d MMM', 'fr_FR').format(tache.dateDebut)} → ${DateFormat('d MMM', 'fr_FR').format(tache.dateFin)}\n${tache.avancement.toStringAsFixed(0)}% — $responsable',

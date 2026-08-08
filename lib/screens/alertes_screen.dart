@@ -210,7 +210,7 @@ class _AlertesScreenState extends State<AlertesScreen> {
                                                   height: 8,
                                                   margin:
                                                       const EdgeInsets.only(left: 6),
-                                                  decoration: BoxDecoration(
+                                                  decoration:const BoxDecoration(
                                                     color: AppColors.orange,
                                                     shape: BoxShape.circle,
                                                   ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
+import '../models/permissions.dart';
 import '../models/utilisateur.dart';
 import '../theme/app_theme.dart';
 import 'auth/login_screen.dart';
@@ -175,7 +176,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     MaterialPageRoute(builder: (_) => const ParametresScreen()),
                   ),
                 ),
-                if (user.role != RoleUtilisateur.client) ...[
+                if (user.can(Permission.entrepriseUtilisateursGerer) ||
+                    user.can(Permission.utilisateursGererGlobal)) ...[
                   const Divider(height: 1, indent: 56),
                   ListTile(
                     leading: const Icon(Icons.group_outlined, color: AppColors.navy),
