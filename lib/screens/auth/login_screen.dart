@@ -5,7 +5,7 @@ import '../../theme/app_theme.dart';
 import '../accueil_screen.dart';
 import '../admin/admin_home_screen.dart';
 import 'enterprise_register_screen.dart';
-import 'add_user.dart';
+import 'forgot_password_screen.dart';
 
 /// Écran de connexion — reproduit fidèlement la maquette « 1 · Connexion » :
 /// fond blanc, logo dans un carré arrondi bleu marine, champs à libellé
@@ -73,7 +73,6 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -165,10 +164,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text(
-                                    'Réinitialisation du mot de passe à venir.')),
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const ForgotPasswordScreen()),
                           );
                         },
                         child: const Text('Mot de passe oublié ?'),
@@ -224,19 +222,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     child: const Text(
                       'Inscrire mon entreprise',
-                      style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12.5),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AddUserScreen()),
-                    ),
-                    child: const Text(
-                      'Inscrire un utilisateur',
                       style: TextStyle(
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w600,

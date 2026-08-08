@@ -29,11 +29,12 @@ import java.util.List;
  * contournable par un appel direct à l'API ; c'est cette couche qui fait
  * foi.
  *
- * Seules /api/auth/** (connexion/inscription) et /api/entreprises (dépôt
- * public de dossier d'inscription) restent accessibles sans authentification.
- * Tout le reste de /api/** exige un jeton valide ; les permissions fines
- * sont ensuite vérifiées par les annotations @PreAuthorize de chaque
- * contrôleur.
+ * Seules /api/auth/** (connexion/inscription), /api/entreprises (dépôt
+ * public de dossier d'inscription — legacy) et /api/demandes-entreprise
+ * (dépôt public d'une demande de création d'entreprise) restent
+ * accessibles sans authentification. Tout le reste de /api/** exige un
+ * jeton valide ; les permissions fines sont ensuite vérifiées par les
+ * annotations @PreAuthorize de chaque contrôleur.
  */
 @Configuration
 @EnableWebSecurity
@@ -63,6 +64,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/entreprises").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/demandes-entreprise").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated()
                 )

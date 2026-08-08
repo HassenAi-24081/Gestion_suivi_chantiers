@@ -2,10 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/mock_data.dart';
-import '../../models/entreprise.dart';
+import '../../models/demande_entreprise.dart';
 import '../../theme/app_theme.dart';
 
-/// File d'attente de validation des entreprises — réservée au Super Admin.
+/// File d'attente de demandes de création d'entreprise — réservée au
+/// Super Admin.
+///
+/// Approuver une demande crée l'Entreprise et un compte ADMIN_ENTREPRISE
+/// côté backend, envoie les identifiants temporaires par e-mail au
+/// responsable désigné à l'inscription, puis supprime la demande (voir
+/// DemandeEntrepriseService). Rejeter une demande la conserve, avec son
+/// motif, sans rien créer.
 ///
 /// Ce module fait partie de l'interface d'administration web : il n'est
 /// jamais accessible depuis la navigation normale de l'app mobile (voir
@@ -24,7 +31,7 @@ class AdminEntrepriseQueueScreen extends StatefulWidget {
 class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen> {
   bool _chargement = true;
   String? _erreur;
-  List<Entreprise> _entreprises = [];
+  List<DemandeEntreprise> _demandes = [];
   final Set<String> _enTraitement = {};
 
   @override
@@ -39,16 +46,16 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
       _erreur = null;
     });
     try {
-      final entreprises = await ApiService.fetchEntreprisesEnAttente();
+      final demandes = await ApiService.fetchDemandesEntrepriseEnAttente();
       if (!mounted) return;
       setState(() {
-        _entreprises = entreprises;
+        _demandes = demandes;
         _chargement = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _erreur = 'Impossible de charger les entreprises en attente.';
+        _erreur = 'Impossible de charger les demandes en attente.';
         _chargement = false;
       });
     }
@@ -56,16 +63,20 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
 
   String? get _superAdminId => ApiService.utilisateurCourant?.id;
 
-  Future<void> _valider(Entreprise e) async {
+  Future<void> _approuver(DemandeEntreprise d) async {
     final superAdminId = _superAdminId;
     if (superAdminId == null) return;
-    setState(() => _enTraitement.add(e.id));
+    setState(() => _enTraitement.add(d.id));
     try {
-      await ApiService.validerEntreprise(e.id, superAdminId);
+      await ApiService.approuverDemandeEntreprise(d.id, superAdminId);
       if (!mounted) return;
-      setState(() => _entreprises.removeWhere((x) => x.id == e.id));
+      setState(() => _demandes.removeWhere((x) => x.id == d.id));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${e.nom} validée.'), backgroundColor: AppColors.statusOk),
+        SnackBar(
+          content: Text(
+              '${d.nomEntreprise} approuvée. Identifiants envoyés à ${d.responsableEmail}.'),
+          backgroundColor: AppColors.statusOk,
+        ),
       );
     } on ApiException catch (err) {
       if (!mounted) return;
@@ -73,18 +84,18 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
         SnackBar(content: Text(err.message), backgroundColor: AppColors.statusDanger),
       );
     } finally {
-      if (mounted) setState(() => _enTraitement.remove(e.id));
+      if (mounted) setState(() => _enTraitement.remove(d.id));
     }
   }
 
-  Future<void> _rejeter(Entreprise e) async {
+  Future<void> _rejeter(DemandeEntreprise d) async {
     final superAdminId = _superAdminId;
     if (superAdminId == null) return;
     final motifController = TextEditingController();
     final motif = await showDialog<String>(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text('Rejeter ${e.nom}'),
+        title: Text('Rejeter ${d.nomEntreprise}'),
         content: TextField(
           controller: motifController,
           decoration: const InputDecoration(hintText: 'Motif du rejet'),
@@ -103,13 +114,13 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
     );
     if (motif == null || motif.isEmpty) return;
 
-    setState(() => _enTraitement.add(e.id));
+    setState(() => _enTraitement.add(d.id));
     try {
-      await ApiService.rejeterEntreprise(e.id, superAdminId, motif);
+      await ApiService.rejeterDemandeEntreprise(d.id, superAdminId, motif);
       if (!mounted) return;
-      setState(() => _entreprises.removeWhere((x) => x.id == e.id));
+      setState(() => _demandes.removeWhere((x) => x.id == d.id));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${e.nom} rejetée.'), backgroundColor: AppColors.statusDanger),
+        SnackBar(content: Text('${d.nomEntreprise} rejetée.'), backgroundColor: AppColors.statusDanger),
       );
     } on ApiException catch (err) {
       if (!mounted) return;
@@ -117,12 +128,12 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
         SnackBar(content: Text(err.message), backgroundColor: AppColors.statusDanger),
       );
     } finally {
-      if (mounted) setState(() => _enTraitement.remove(e.id));
+      if (mounted) setState(() => _enTraitement.remove(d.id));
     }
   }
 
-  Future<void> _ouvrirDocument(Entreprise e) async {
-    final uri = Uri.tryParse(e.documentJustificatifUrl);
+  Future<void> _ouvrirDocument(DemandeEntreprise d) async {
+    final uri = Uri.tryParse(d.documentJustificatifUrl);
     if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -137,9 +148,8 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Entreprises à valider'),
+        title: const Text('Demandes d\'entreprise à traiter'),
         actions: [
           IconButton(onPressed: _chargement ? null : _charger, icon: const Icon(Icons.refresh_rounded)),
         ],
@@ -153,10 +163,10 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
                     child: Text(_erreur!, textAlign: TextAlign.center),
                   ),
                 )
-              : _entreprises.isEmpty
+              : _demandes.isEmpty
                   ? const Center(
                       child: Text(
-                        'Aucune entreprise en attente de validation.',
+                        "Aucune demande en attente d'approbation.",
                         style: TextStyle(color: AppColors.textSecondary),
                       ),
                     )
@@ -164,11 +174,11 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
                       onRefresh: _charger,
                       child: ListView.separated(
                         padding: const EdgeInsets.all(16),
-                        itemCount: _entreprises.length,
+                        itemCount: _demandes.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 12),
                         itemBuilder: (context, index) {
-                          final e = _entreprises[index];
-                          final enTraitement = _enTraitement.contains(e.id);
+                          final d = _demandes[index];
+                          final enTraitement = _enTraitement.contains(d.id);
                           return Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
@@ -180,31 +190,43 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  e.nom,
+                                  d.nomEntreprise,
                                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
                                 ),
                                 const SizedBox(height: 4),
-                                if (e.email.isNotEmpty)
-                                  Text(e.email, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
-                                if (e.telephone.isNotEmpty)
-                                  Text(e.telephone, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                                if (d.contactEmail.isNotEmpty)
+                                  Text('Contact : ${d.contactEmail}',
+                                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                                if (d.telephone.isNotEmpty)
+                                  Text(d.telephone, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Responsable : ${d.responsablePrenom} ${d.responsableNom}'.trim(),
+                                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600),
+                                ),
+                                Text(
+                                  d.responsableEmail,
+                                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                                ),
+                                if (d.responsableNumero.isNotEmpty)
+                                  Text(d.responsableNumero, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Soumis le ${DateFormat('d MMM yyyy à HH:mm', 'fr_FR').format(e.documentSoumisLe)}',
+                                  'Soumis le ${DateFormat('d MMM yyyy à HH:mm', 'fr_FR').format(d.dateCreation)}',
                                   style: const TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
                                 ),
                                 const SizedBox(height: 10),
                                 InkWell(
-                                  onTap: () => _ouvrirDocument(e),
+                                  onTap: () => _ouvrirDocument(d),
                                   child: Row(
                                     children: [
                                       const Icon(Icons.description_outlined, size: 18, color: AppColors.navy),
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
-                                          e.documentJustificatifNom.isEmpty
+                                          d.documentJustificatifNom.isEmpty
                                               ? 'Voir le document justificatif'
-                                              : e.documentJustificatifNom,
+                                              : d.documentJustificatifNom,
                                           style: const TextStyle(
                                             color: AppColors.navy,
                                             fontWeight: FontWeight.w600,
@@ -222,7 +244,7 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
                                   children: [
                                     Expanded(
                                       child: OutlinedButton(
-                                        onPressed: enTraitement ? null : () => _rejeter(e),
+                                        onPressed: enTraitement ? null : () => _rejeter(d),
                                         style: OutlinedButton.styleFrom(
                                           foregroundColor: AppColors.statusDanger,
                                           side: const BorderSide(color: AppColors.statusDanger),
@@ -233,7 +255,7 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: ElevatedButton(
-                                        onPressed: enTraitement ? null : () => _valider(e),
+                                        onPressed: enTraitement ? null : () => _approuver(d),
                                         style: ElevatedButton.styleFrom(backgroundColor: AppColors.statusOk),
                                         child: enTraitement
                                             ? const SizedBox(
@@ -242,7 +264,7 @@ class _AdminEntrepriseQueueScreenState extends State<AdminEntrepriseQueueScreen>
                                                 child: CircularProgressIndicator(
                                                     strokeWidth: 2.2, color: Colors.white),
                                               )
-                                            : const Text('Valider'),
+                                            : const Text('Approuver'),
                                       ),
                                     ),
                                   ],

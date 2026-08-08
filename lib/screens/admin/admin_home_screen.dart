@@ -16,7 +16,6 @@ class AdminHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final utilisateur = ApiService.utilisateurCourant;
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Administration'),
         actions: [

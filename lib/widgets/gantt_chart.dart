@@ -25,6 +25,35 @@ class GanttChart extends StatefulWidget {
 class _GanttChartState extends State<GanttChart> {
   double _dayWidth = 10;
 
+  /// Pendant le geste de pincement, on laisse `InteractiveViewer` gérer le
+  /// zoom nativement via sa propre matrice de transformation (fluide,
+  /// ancrée sur le point focal). On ne touche PAS à `_dayWidth` pendant le
+  /// geste : le faire (comme c'était le cas auparavant, dans
+  /// `onInteractionUpdate`) reconstruit l'enfant avec une nouvelle largeur
+  /// à chaque frame, ce qui invalide la géométrie sur laquelle
+  /// `InteractiveViewer` calcule son point focal — les deux mécanismes de
+  /// zoom se disputent alors le geste, ce qui donnait l'effet de zoom
+  /// « bloqué »/saccadé. On attend la fin du geste (`onInteractionEnd`)
+  /// pour figer l'échelle atteinte dans `_dayWidth`, puis on réinitialise
+  /// la matrice de `InteractiveViewer` à l'identité — le contenu est alors
+  /// reconstruit une seule fois, net, à la nouvelle largeur de colonne.
+  final TransformationController _transformController = TransformationController();
+
+  @override
+  void dispose() {
+    _transformController.dispose();
+    super.dispose();
+  }
+
+  void _terminerZoom(ScaleEndDetails details) {
+    final echelle = _transformController.value.getMaxScaleOnAxis();
+    if ((echelle - 1.0).abs() < 0.01) return; // pur geste de défilement, pas de zoom
+    setState(() {
+      _dayWidth = (_dayWidth * echelle).clamp(4, 40);
+    });
+    _transformController.value = Matrix4.identity();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.taches.isEmpty) {
@@ -59,14 +88,11 @@ class _GanttChartState extends State<GanttChart> {
         ),
         Expanded(
           child: InteractiveViewer(
+            transformationController: _transformController,
             constrained: false,
             minScale: 0.5,
             maxScale: 4,
-            onInteractionUpdate: (details) {
-              setState(() {
-                _dayWidth = (_dayWidth * details.scale).clamp(4, 40);
-              });
-            },
+            onInteractionEnd: _terminerZoom,
             child: SizedBox(
               width: labelWidth + totalDays * _dayWidth,
               child: Column(

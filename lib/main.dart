@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
+import 'theme/theme_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,13 +21,20 @@ class SuiviChantiersApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Suivi des Chantiers',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      // locale: const Locale('fr', 'FR'),
-      // supportedLocales: const [Locale('fr', 'FR')],
-      home: const SplashScreen(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.mode,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          title: 'Suivi des Chantiers',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeMode,
+          // locale: const Locale('fr', 'FR'),
+          // supportedLocales: const [Locale('fr', 'FR')],
+          home: const SplashScreen(),
+        );
+      },
     );
   }
 }

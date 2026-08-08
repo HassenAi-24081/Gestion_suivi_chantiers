@@ -68,6 +68,21 @@ public class Utilisateur {
     @Column(name = "date_creation", nullable = false, updatable = false)
     private LocalDateTime dateCreation = LocalDateTime.now();
 
+    /**
+     * Réinitialisation de mot de passe (§16 — écran « Mot de passe oublié »).
+     * `resetCodeHash` est le hachage bcrypt du code à 6 chiffres envoyé à
+     * l'utilisateur (jamais stocké en clair, jamais sérialisé), valide
+     * jusqu'à `resetCodeExpiration`. Effacés dès qu'ils sont utilisés ou
+     * qu'un nouveau code est demandé.
+     */
+    @JsonIgnore
+    @Column(name = "reset_code_hash")
+    private String resetCodeHash;
+
+    @JsonIgnore
+    @Column(name = "reset_code_expiration")
+    private LocalDateTime resetCodeExpiration;
+
     /** Relation N,N portée par la table d'affectation chantier_affectation (§9.2). */
     @ManyToMany(mappedBy = "equipe")
     @JsonIgnore

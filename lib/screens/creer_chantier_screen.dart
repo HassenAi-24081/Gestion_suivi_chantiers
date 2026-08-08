@@ -139,7 +139,6 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Créer un chantier')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../models/alerte.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
+import '../models/demande_entreprise.dart';
 import '../models/depense.dart';
 import '../models/entreprise.dart';
 import '../models/photo_chantier.dart';
@@ -125,6 +126,38 @@ class ApiService {
     ApiConfig.token = null;
   }
 
+  /// Étape 1 de l'écran « Mot de passe oublié » : demande l'envoi d'un
+  /// code à 6 chiffres à `email`. Répond toujours avec succès côté
+  /// serveur, que l'email corresponde ou non à un compte (voir
+  /// AuthController#motDePasseOublie), donc cette méthode ne renvoie rien
+  /// à interpréter : afficher un message de confirmation générique.
+  static Future<void> demanderReinitialisationMotDePasse(String email) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/mot-de-passe-oublie'),
+      headers: ApiConfig.headers,
+      body: json.encode({'email': email}),
+    );
+    _decodeBody(response);
+  }
+
+  /// Étape 2 : code reçu + nouveau mot de passe.
+  static Future<void> reinitialiserMotDePasse({
+    required String email,
+    required String code,
+    required String nouveauMotDePasse,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/reinitialiser-mot-de-passe'),
+      headers: ApiConfig.headers,
+      body: json.encode({
+        'email': email,
+        'code': code,
+        'nouveauMotDePasse': nouveauMotDePasse,
+      }),
+    );
+    _decodeBody(response);
+  }
+
   // ---------------- Entreprises ----------------
 
   /// Inscription publique d'une entreprise (document déjà téléversé sur
@@ -183,6 +216,87 @@ class ApiService {
       body: json.encode({'motif': motif}),
     );
     return Entreprise.fromJson(_decodeBody(response));
+  }
+
+  // ---------------- Demandes de création d'entreprise ----------------
+  //
+  // Nouveau flux d'inscription en deux temps : dépôt public d'une demande
+  // (aucune Entreprise/Utilisateur n'existe encore), puis approbation ou
+  // rejet par un Super Admin (voir AdminEntrepriseQueueScreen). À
+  // l'approbation, le backend crée l'Entreprise et le compte
+  // ADMIN_ENTREPRISE, envoie les identifiants temporaires par e-mail au
+  // responsable, et supprime la demande — voir DemandeEntrepriseService
+  // côté backend. Remplace l'ancien `creerEntreprise` ci-dessus comme
+  // point d'entrée d'inscription.
+
+  /// Dépôt public d'une demande de création d'entreprise (document déjà
+  /// téléversé sur Firebase Storage — voir StorageService). Démarre au
+  /// statut EN_ATTENTE.
+  static Future<DemandeEntreprise> creerDemandeEntreprise({
+    required String nomEntreprise,
+    String adresse = '',
+    String telephone = '',
+    required String contactEmail,
+    required String responsableNom,
+    String responsablePrenom = '',
+    String responsableNumero = '',
+    required String responsableEmail,
+    required String documentJustificatifUrl,
+    required String documentJustificatifNom,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/demandes-entreprise'),
+      headers: ApiConfig.headers,
+      body: json.encode({
+        'nomEntreprise': nomEntreprise,
+        'adresse': adresse,
+        'telephone': telephone,
+        'contactEmail': contactEmail,
+        'responsableNom': responsableNom,
+        'responsablePrenom': responsablePrenom,
+        'responsableNumero': responsableNumero,
+        'responsableEmail': responsableEmail,
+        'documentJustificatifUrl': documentJustificatifUrl,
+        'documentJustificatifNom': documentJustificatifNom,
+      }),
+    );
+    return DemandeEntreprise.fromJson(_decodeBody(response));
+  }
+
+  /// Réservé à l'interface d'administration Super Admin.
+  static Future<List<DemandeEntreprise>> fetchDemandesEntrepriseEnAttente() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/admin/demandes-entreprise/en-attente'),
+      headers: ApiConfig.headers,
+    );
+    final body = _decodeBody(response) as List<dynamic>;
+    return body.map((e) => DemandeEntreprise.fromJson(e)).toList();
+  }
+
+  /// Réservé à l'interface d'administration Super Admin. Approuve la
+  /// demande : le backend crée l'Entreprise + le compte ADMIN_ENTREPRISE,
+  /// envoie les identifiants par e-mail, puis supprime la demande —
+  /// renvoie donc l'Entreprise nouvellement créée, pas la demande.
+  static Future<Entreprise> approuverDemandeEntreprise(
+      String demandeId, String superAdminId) async {
+    final response = await http.put(
+      Uri.parse(
+          '${ApiConfig.baseUrl}/admin/demandes-entreprise/$demandeId/approuver?superAdminId=$superAdminId'),
+      headers: ApiConfig.headers,
+    );
+    return Entreprise.fromJson(_decodeBody(response));
+  }
+
+  /// Réservé à l'interface d'administration Super Admin.
+  static Future<DemandeEntreprise> rejeterDemandeEntreprise(
+      String demandeId, String superAdminId, String motif) async {
+    final response = await http.put(
+      Uri.parse(
+          '${ApiConfig.baseUrl}/admin/demandes-entreprise/$demandeId/rejeter?superAdminId=$superAdminId'),
+      headers: ApiConfig.headers,
+      body: json.encode({'motif': motif}),
+    );
+    return DemandeEntreprise.fromJson(_decodeBody(response));
   }
 
   // ---------------- Utilisateurs ----------------

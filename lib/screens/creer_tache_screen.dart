@@ -156,7 +156,6 @@ class _CreerTacheScreenState extends State<CreerTacheScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Créer une tâche')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),

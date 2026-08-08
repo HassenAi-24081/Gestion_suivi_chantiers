@@ -32,6 +32,22 @@ class AppColors {
   static const double radiusPill = 100;
 }
 
+/// Palette du thème sombre — mêmes rôles que [AppColors] (fond, surface,
+/// texte, bordures) mais réservée à la construction de [AppTheme.dark].
+/// Les couleurs de marque/statut (navy, orange, succès/alerte/danger)
+/// restent celles d'[AppColors] : suffisamment contrastées sur fond sombre
+/// pour ne pas avoir besoin de variante dédiée.
+class _AppColorsDark {
+  _AppColorsDark._();
+
+  static const Color background = Color(0xFF10182A); // fond des écrans
+  static const Color surface = Color(0xFF1B2438); // cartes, champs, onglets
+  static const Color surfaceRaised = Color(0xFF232E46); // app bar, éléments élevés
+  static const Color textPrimary = Color(0xFFE6E9F0);
+  static const Color textSecondary = Color(0xFF9AA5BA);
+  static const Color divider = Color(0xFF2C3650);
+}
+
 class AppTheme {
   static ThemeData get light {
     final base = ThemeData(
@@ -206,7 +222,187 @@ class AppTheme {
       ),
     );
   }
+
+  /// Thème sombre — même structure que [light] (mêmes composants
+  /// stylisés), avec la palette [_AppColorsDark] pour fonds/surfaces/texte.
+  /// Voir ThemeController pour l'activation depuis l'écran Paramètres.
+  static ThemeData get dark {
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.navy,
+        brightness: Brightness.dark,
+        primary: AppColors.orange,
+        secondary: AppColors.orange,
+        surface: _AppColorsDark.surface,
+        error: AppColors.statusDanger,
+      ),
+      scaffoldBackgroundColor: _AppColorsDark.background,
+      fontFamily: 'Roboto',
+      splashFactory: InkRipple.splashFactory,
+    );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: _AppColorsDark.background,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: _AppColorsDark.surfaceRaised,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        toolbarTextStyle: TextStyle(color: Colors.white),
+        iconTheme: IconThemeData(color: Colors.white),
+        systemOverlayStyle: null,
+      ),
+      textTheme: base.textTheme.apply(
+        bodyColor: _AppColorsDark.textPrimary,
+        displayColor: _AppColorsDark.textPrimary,
+      ),
+      cardTheme: CardThemeData(
+        color: _AppColorsDark.surface,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppColors.radiusLg),
+          side: const BorderSide(color: _AppColorsDark.divider),
+        ),
+        margin: const EdgeInsets.only(bottom: 12),
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        backgroundColor: _AppColorsDark.surfaceRaised,
+        selectedColor: AppColors.orangeLight,
+        labelStyle: const TextStyle(
+          color: _AppColorsDark.textPrimary,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppColors.radiusPill),
+          side: BorderSide.none,
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.orange,
+          foregroundColor: AppColors.navyDark,
+          disabledBackgroundColor: AppColors.orange.withValues(alpha: 0.35),
+          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppColors.radiusPill),
+          ),
+          elevation: 0,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          backgroundColor: Colors.transparent,
+          side: const BorderSide(color: _AppColorsDark.divider, width: 1.5),
+          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppColors.radiusPill),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.orange,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: _AppColorsDark.surface,
+        labelStyle: const TextStyle(
+          color: _AppColorsDark.textSecondary,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.3,
+        ),
+        floatingLabelStyle: const TextStyle(
+          color: AppColors.orange,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.3,
+        ),
+        hintStyle: const TextStyle(color: _AppColorsDark.textSecondary, fontSize: 14),
+        prefixIconColor: _AppColorsDark.textSecondary,
+        suffixIconColor: _AppColorsDark.textSecondary,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppColors.radiusMd),
+          borderSide: const BorderSide(color: _AppColorsDark.divider, width: 1.5),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppColors.radiusMd),
+          borderSide: const BorderSide(color: _AppColorsDark.divider, width: 1.5),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppColors.radiusMd),
+          borderSide: const BorderSide(color: AppColors.orange, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppColors.radiusMd),
+          borderSide: const BorderSide(color: AppColors.statusDanger, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppColors.radiusMd),
+          borderSide: const BorderSide(color: AppColors.statusDanger, width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: _AppColorsDark.surfaceRaised,
+        selectedItemColor: AppColors.orange,
+        unselectedItemColor: _AppColorsDark.textSecondary,
+        selectedLabelStyle: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+        unselectedLabelStyle: TextStyle(fontSize: 10, fontWeight: FontWeight.w500),
+        type: BottomNavigationBarType.fixed,
+        elevation: 0,
+      ),
+      dividerTheme: const DividerThemeData(color: _AppColorsDark.divider, thickness: 1, space: 1),
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.orange
+              : _AppColorsDark.divider,
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.orange,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: Colors.white,
+        unselectedLabelColor: _AppColorsDark.textSecondary,
+        labelStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+        unselectedLabelStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+        indicator: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppColors.radiusPill),
+          color: AppColors.orange,
+        ),
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: Colors.transparent,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.orange,
+        linearTrackColor: _AppColorsDark.divider,
+      ),
+    );
+  }
 }
+
 
 /// Statut de cycle de vie du chantier — champ persistant (entité Chantier.statut).
 enum ChantierStatut { planifie, enCours, suspendu, termine }

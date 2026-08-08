@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_controller.dart';
 import 'synchronisation_screen.dart';
 
 /// Écran "Paramètres" — préférences générales, données/synchronisation et
@@ -13,7 +14,6 @@ class ParametresScreen extends StatefulWidget {
 
 class _ParametresScreenState extends State<ParametresScreen> {
   bool _notifications = true;
-  bool _modeSombre = false;
   bool _syncAuto = true;
 
   @override
@@ -52,15 +52,15 @@ class _ParametresScreenState extends State<ParametresScreen> {
                   onChanged: (v) => setState(() => _notifications = v),
                 ),
                 const Divider(height: 1, indent: 56),
-                SwitchListTile(
-                  secondary: _iconBadge(Icons.dark_mode_outlined),
-                  title: const Text('Mode sombre'),
-                  value: _modeSombre,
-                  activeThumbColor: AppColors.navy,
-                  onChanged: (v) {
-                    setState(() => _modeSombre = v);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Le mode sombre arrive bientôt.')),
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: ThemeController.mode,
+                  builder: (context, mode, _) {
+                    return SwitchListTile(
+                      secondary: _iconBadge(Icons.dark_mode_outlined),
+                      title: const Text('Mode sombre'),
+                      value: mode == ThemeMode.dark,
+                      activeThumbColor: AppColors.navy,
+                      onChanged: (v) => ThemeController.toggle(v),
                     );
                   },
                 ),

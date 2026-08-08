@@ -6,14 +6,14 @@ import '../../data/storage_service.dart';
 import '../../theme/app_theme.dart';
 
 /// Inscription d'une entreprise sur la plateforme, avec dépôt du document
-/// prouvant que la personne qui crée le compte y est autorisée. L'entreprise
-/// créée reste EN_ATTENTE jusqu'à validation par un Super Admin (voir
+/// prouvant que la personne qui crée le compte y est autorisée. La demande
+/// créée reste EN_ATTENTE jusqu'à approbation par un Super Admin (voir
 /// AdminEntrepriseQueueScreen, côté interface d'administration).
 ///
-/// Une fois l'entreprise validée, l'ID renvoyé ici est celui à saisir dans
-/// le champ « ID entreprise » de l'écran d'ajout d'utilisateur
-/// (AddUserScreen), pré-rempli lorsqu'un administrateur de cette
-/// entreprise y crée un nouveau membre.
+/// À l'approbation, le backend crée l'Entreprise et un compte
+/// ADMIN_ENTREPRISE pour le responsable désigné ici, et lui envoie ses
+/// identifiants temporaires par e-mail — aucun mot de passe n'est saisi
+/// dans ce formulaire.
 class EnterpriseRegisterScreen extends StatefulWidget {
   const EnterpriseRegisterScreen({super.key});
 
@@ -24,10 +24,18 @@ class EnterpriseRegisterScreen extends StatefulWidget {
 
 class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  // Entreprise
   final _nomController = TextEditingController();
   final _adresseController = TextEditingController();
   final _telephoneController = TextEditingController();
-  final _emailController = TextEditingController();
+  final _contactEmailController = TextEditingController();
+
+  // Responsable (futur administrateur du compte entreprise)
+  final _responsableNomController = TextEditingController();
+  final _responsablePrenomController = TextEditingController();
+  final _responsableNumeroController = TextEditingController();
+  final _responsableEmailController = TextEditingController();
 
   PlatformFile? _document;
   bool _chargement = false;
@@ -37,7 +45,11 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
     _nomController.dispose();
     _adresseController.dispose();
     _telephoneController.dispose();
-    _emailController.dispose();
+    _contactEmailController.dispose();
+    _responsableNomController.dispose();
+    _responsablePrenomController.dispose();
+    _responsableNumeroController.dispose();
+    _responsableEmailController.dispose();
     super.dispose();
   }
 
@@ -73,11 +85,15 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
     try {
       final televerse =
           await StorageService.televerserDocumentEntreprise(_document!);
-      final entreprise = await ApiService.creerEntreprise(
-        nom: _nomController.text.trim(),
+      final demande = await ApiService.creerDemandeEntreprise(
+        nomEntreprise: _nomController.text.trim(),
         adresse: _adresseController.text.trim(),
         telephone: _telephoneController.text.trim(),
-        email: _emailController.text.trim(),
+        contactEmail: _contactEmailController.text.trim(),
+        responsableNom: _responsableNomController.text.trim(),
+        responsablePrenom: _responsablePrenomController.text.trim(),
+        responsableNumero: _responsableNumeroController.text.trim(),
+        responsableEmail: _responsableEmailController.text.trim(),
         documentJustificatifUrl: televerse.url,
         documentJustificatifNom: televerse.nomFichier,
       );
@@ -85,11 +101,12 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
       showDialog(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('Entreprise inscrite'),
+          title: const Text('Demande envoyée'),
           content: Text(
-            "Votre entreprise a été soumise et est en attente de validation par un administrateur.\n\n"
-            "ID entreprise : ${entreprise.id}\n\n"
-            "Conservez cet identifiant : il sera demandé lors de la création des comptes de vos employés.",
+            "Votre demande a été soumise et est en attente d'approbation par un administrateur.\n\n"
+            "N° de demande : ${demande.id}\n\n"
+            "Une fois approuvée, les identifiants de connexion du compte administrateur "
+            "(${demande.responsableEmail}) seront envoyés par e-mail.",
           ),
           actions: [
             TextButton(
@@ -130,7 +147,6 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Inscrire une entreprise')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -171,15 +187,68 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
                     prefixIcon: Icon(Icons.phone_outlined, size: 20)),
               ),
               const SizedBox(height: 16),
-              _fieldLabel('E-mail'),
+              _fieldLabel('E-mail de contact'),
               TextFormField(
-                controller: _emailController,
+                controller: _contactEmailController,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.mail_outline_rounded, size: 20)),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) {
-                    return "Veuillez saisir l'e-mail de l'entreprise";
+                    return "Veuillez saisir l'e-mail de contact";
+                  }
+                  if (!v.contains('@')) return 'E-mail invalide';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 28),
+              const Divider(),
+              const SizedBox(height: 12),
+              const Text(
+                'Responsable du compte',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                "Cette personne recevra par e-mail les identifiants du compte "
+                'administrateur de votre entreprise une fois la demande approuvée.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel('Nom du responsable'),
+              TextFormField(
+                controller: _responsableNomController,
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.badge_outlined, size: 20)),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Veuillez saisir le nom du responsable'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel('Prénom du responsable'),
+              TextFormField(
+                controller: _responsablePrenomController,
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.badge_outlined, size: 20)),
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel('Numéro du responsable'),
+              TextFormField(
+                controller: _responsableNumeroController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.phone_iphone_outlined, size: 20)),
+              ),
+              const SizedBox(height: 16),
+              _fieldLabel('E-mail du responsable (identifiant de connexion)'),
+              TextFormField(
+                controller: _responsableEmailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.alternate_email_rounded, size: 20)),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return "Veuillez saisir l'e-mail du responsable";
                   }
                   if (!v.contains('@')) return 'E-mail invalide';
                   return null;

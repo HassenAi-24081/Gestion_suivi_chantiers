@@ -102,7 +102,6 @@ class _AddUserScreenState extends State<AddUserScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Ajouter un utilisateur')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),

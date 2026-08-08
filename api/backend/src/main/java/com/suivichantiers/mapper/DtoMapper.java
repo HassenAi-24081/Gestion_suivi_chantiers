@@ -35,7 +35,8 @@ public final class DtoMapper {
                 u.getEmail(),
                 u.getTelephone(),
                 u.isActif(),
-                u.getDateCreation());
+                u.getDateCreation()
+        );
     }
 
     // ---------------- Entreprise ----------------
@@ -54,7 +55,31 @@ public final class DtoMapper {
                 e.getStatutValidation().name(),
                 e.getValidePar() != null ? e.getValidePar().getId().toString() : null,
                 e.getDateValidation(),
-                e.getMotifRejet());
+                e.getMotifRejet()
+        );
+    }
+
+    // ---------------- DemandeEntreprise ----------------
+
+    public static DemandeEntrepriseDto toDto(DemandeEntreprise d) {
+        return new DemandeEntrepriseDto(
+                d.getId().toString(),
+                d.getNomEntreprise(),
+                d.getAdresse(),
+                d.getTelephone(),
+                d.getContactEmail(),
+                d.getResponsableNom(),
+                d.getResponsablePrenom(),
+                d.getResponsableNumero(),
+                d.getResponsableEmail(),
+                d.getDocumentJustificatifUrl(),
+                d.getDocumentJustificatifNom(),
+                d.getDateCreation(),
+                d.getStatutValidation().name(),
+                d.getValidePar() != null ? d.getValidePar().getId().toString() : null,
+                d.getDateValidation(),
+                d.getMotifRejet()
+        );
     }
 
     private static String initiales(String nom, String prenom) {
@@ -78,7 +103,8 @@ public final class DtoMapper {
                 c.getBudget().doubleValue(),
                 EnumMapper.chantierStatutToDart(c.getStatut()),
                 c.getSeuilAlerteBudget(),
-                c.getToleranceRetard());
+                c.getToleranceRetard()
+        );
     }
 
     // ---------------- Tache ----------------
@@ -98,7 +124,8 @@ public final class DtoMapper {
                 EnumMapper.tacheStatutToDart(t.getStatut()),
                 EnumMapper.tachePrioriteToDart(t.getPriorite()),
                 t.getResponsable() != null ? t.getResponsable().getId().toString() : null,
-                deps);
+                deps
+        );
     }
 
     // ---------------- RapportJournalier ----------------
@@ -116,7 +143,8 @@ public final class DtoMapper {
                 r.isSigne(),
                 EnumMapper.statutSyncToDart(r.getStatutSynchronisation()),
                 EnumMapper.statutValidationToDart(r.getStatutValidation()),
-                r.getAvancementDuJour() != null ? r.getAvancementDuJour() : 0.0);
+                r.getAvancementDuJour() != null ? r.getAvancementDuJour() : 0.0
+        );
     }
 
     // ---------------- Photo ----------------
@@ -132,7 +160,8 @@ public final class DtoMapper {
                 p.getLatitude(),
                 p.getLongitude(),
                 p.getHorodatage(),
-                p.getAnnotations() != null ? p.getAnnotations() : List.of());
+                p.getAnnotations()
+        );
     }
 
     // ---------------- Depense ----------------
@@ -146,7 +175,8 @@ public final class DtoMapper {
                 d.getMontant().doubleValue(),
                 d.getDate(),
                 d.getJustificatif(),
-                EnumMapper.statutDepenseToDart(d.getStatut()));
+                EnumMapper.statutDepenseToDart(d.getStatut())
+        );
     }
 
     // ---------------- Alerte ----------------
@@ -161,6 +191,7 @@ public final class DtoMapper {
                 a.getSeuil() != null ? a.getSeuil() : 0.0,
                 a.getMessage(),
                 a.getDateDeclenchement(),
-                a.isLue());
+                a.isLue()
+        );
     }
 }

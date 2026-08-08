@@ -5,6 +5,7 @@ import com.suivichantiers.model.enums.Permission;
 import com.suivichantiers.model.enums.RoleType;
 import com.suivichantiers.repository.RoleRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.EnumSet;
@@ -26,6 +27,7 @@ import static com.suivichantiers.model.enums.RoleType.*;
  * ne sont pas réintroduites à moins d'être encore présentes ici.
  */
 @Component
+@Order(1)
 public class RolePermissionInitializer implements CommandLineRunner {
 
     private static final Map<RoleType, Set<Permission>> PERMISSIONS_PAR_DEFAUT = Map.of(
