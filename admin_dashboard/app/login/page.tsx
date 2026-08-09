@@ -33,7 +33,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-navy-900 px-4">
+    <div
+      className="flex min-h-screen items-center justify-center bg-navy-900 px-4"
+      style={{ colorScheme: "dark" }}
+    >
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-amber-400 text-lg font-bold tracking-tight text-navy-900">
@@ -58,7 +61,7 @@ export default function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-sm text-white placeholder-navy-400 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400"
+              className="dark-input w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-sm text-white placeholder-navy-400 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400"
               placeholder="admin@buildtrack.mr"
             />
           </div>
@@ -74,7 +77,7 @@ export default function LoginPage() {
               autoComplete="current-password"
               value={motDePasse}
               onChange={(e) => setMotDePasse(e.target.value)}
-              className="w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-sm text-white placeholder-navy-400 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400"
+              className="dark-input w-full rounded-lg border border-navy-600 bg-navy-900 px-3 py-2 text-sm text-white placeholder-navy-400 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400"
               placeholder="••••••••"
             />
           </div>

@@ -58,28 +58,12 @@ export function listerEntreprises(token: string, statut?: StatutValidationEntrep
   return request<Entreprise[]>(`/admin/entreprises${query}`, { token });
 }
 
-export function validerEntreprise(token: string, id: string, superAdminId: string) {
-  return request<Entreprise>(
-    `/admin/entreprises/${id}/valider?superAdminId=${superAdminId}`,
-    { method: "PUT", token }
-  );
-}
-
-export function rejeterEntreprise(
-  token: string,
-  id: string,
-  superAdminId: string,
-  motif: string
-) {
-  return request<Entreprise>(
-    `/admin/entreprises/${id}/rejeter?superAdminId=${superAdminId}`,
-    { method: "PUT", token, body: JSON.stringify({ motif }) }
-  );
-}
-
 // --- Demandes d'entreprise (file d'attente d'inscription) ---
-// C'est cette ressource que le dashboard Super Admin doit utiliser : les
-// entreprises n'existent qu'une fois leur demande approuvée.
+// C'est la seule ressource actionnable par le Super Admin : une Entreprise
+// n'existe qu'une fois sa demande approuvée, et naît directement au statut
+// VALIDEE (voir DemandeEntrepriseService#approuver côté backend) — il n'y a
+// donc plus d'action "valider/rejeter" au niveau Entreprise, seulement de la
+// lecture (listerEntreprises ci-dessus, pour afficher les dossiers validés).
 
 export function listerDemandesEntreprise(token: string, statut?: StatutValidationEntreprise) {
   const query = statut ? `?statut=${statut}` : "";

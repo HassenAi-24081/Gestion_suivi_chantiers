@@ -2,14 +2,18 @@ package com.suivichantiers.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /**
  * Implémentation par défaut : journalise le code au lieu de l'envoyer.
- * Voir {@link PasswordResetNotifier} pour le contexte — à remplacer par un
- * envoi e-mail/SMS réel avant mise en production.
+ * Active tant que {@code mail.enabled} n'est pas à {@code true} (voir
+ * application.yml) — dès qu'un SMTP réel est configuré,
+ * {@link JavaMailPasswordResetNotifier} prend le relais automatiquement,
+ * sans rien changer à AuthService.
  */
 @Service
+@ConditionalOnProperty(name = "mail.enabled", havingValue = "false", matchIfMissing = true)
 public class LoggingPasswordResetNotifier implements PasswordResetNotifier {
 
     private static final Logger log = LoggerFactory.getLogger(LoggingPasswordResetNotifier.class);

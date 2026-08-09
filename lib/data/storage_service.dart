@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -21,6 +22,45 @@ class StorageService {
   StorageService._();
 
   static final supabase = Supabase.instance.client;
+  static final Random _random = Random();
+
+  /// Construit une clé d'objet sûre pour Supabase Storage à partir du nom
+  /// de fichier d'origine.
+  ///
+  /// Bug corrigé : les deux méthodes de téléversement ci-dessous
+  /// utilisaient directement `fichier.name` (ex. `"معاينة.pdf"`) dans le
+  /// chemin de stockage Supabase. Or les clés d'objet Supabase Storage ne
+  /// supportent pas de façon fiable les caractères hors ASCII : selon les
+  /// cas, le téléversement échoue purement et simplement, ou réussit mais
+  /// `getPublicUrl()` renvoie une URL contenant ces caractères non
+  /// échappés — invalide dès qu'elle est ouverte dans un navigateur ou
+  /// réutilisée telle quelle par `Image.network`/`http.get`.
+  ///
+  /// Le nom d'origine (arabe ou autre) n'est jamais perdu : il continue
+  /// d'être transmis séparément pour l'affichage (voir
+  /// `DocumentTeleverse.nomFichier`, envoyé au backend comme
+  /// `documentJustificatifNom`, simple colonne texte UTF-8 côté Postgres,
+  /// jamais utilisée comme chemin de fichier). Seule la clé de stockage
+  /// physique sur Supabase est assainie ici.
+  static String _cleObjetSure(String nomOriginal) {
+    final pointIndex = nomOriginal.lastIndexOf('.');
+    final extensionBrute = pointIndex >= 0 ? nomOriginal.substring(pointIndex + 1) : '';
+    final extension = extensionBrute.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toLowerCase();
+    final base = pointIndex >= 0 ? nomOriginal.substring(0, pointIndex) : nomOriginal;
+
+    final baseSure = base
+        .replaceAll(RegExp(r'[^\x00-\x7F]'), '') // retire tout caractère non-ASCII (arabe, accents...)
+        .replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_')
+        .replaceAll(RegExp(r'_{2,}'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+
+    final horodatage = DateTime.now().millisecondsSinceEpoch;
+    final alea = _random.nextInt(1 << 32).toRadixString(36);
+    final suffixe = baseSure.isEmpty ? '' : '_$baseSure';
+    return extension.isEmpty
+        ? '${horodatage}_$alea$suffixe'
+        : '${horodatage}_$alea$suffixe.$extension';
+  }
 
   static Future<PlatformFile?> choisirDocument() async {
     final resultat = await FilePicker.platform.pickFiles(
@@ -34,9 +74,7 @@ class StorageService {
 
   static Future<DocumentTeleverse> televerserDocumentEntreprise(
       PlatformFile fichier) async {
-    final nomHorodate =
-        '${DateTime.now().millisecondsSinceEpoch}_${fichier.name}';
-    final ref = 'documents/entreprises/$nomHorodate';
+    final ref = 'documents/entreprises/${_cleObjetSure(fichier.name)}';
 
     if (fichier.bytes == null) {
       throw StateError('Fichier illisible : ni octets ni chemin disponibles');
@@ -83,9 +121,7 @@ class StorageService {
     required String chantierId,
   }) async {
     final Uint8List octets = await fichier.readAsBytes();
-    final nomHorodate =
-        '${DateTime.now().millisecondsSinceEpoch}_${fichier.name}';
-    final ref = 'chantiers/$chantierId/$nomHorodate';
+    final ref = 'chantiers/$chantierId/${_cleObjetSure(fichier.name)}';
 
     await supabase.storage.from('photos').uploadBinary(
           ref,

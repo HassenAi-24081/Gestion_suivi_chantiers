@@ -17,8 +17,20 @@ spring:
       hibernate:
         format_sql: true
 
+  mail:
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT}
+    username: ${SMTP_USERNAME}
+    password: ${SMTP_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
 server:
-  port: 8080
+  port: 8081
 
 # Authentification JWT (§16.1 du rapport de stage) : jeton d'accès signé
 # HMAC-SHA256, durée de vie limitée, renouvelé via /api/auth/refresh.
@@ -27,5 +39,16 @@ server:
 # par défaut ci-dessous hors développement local.
 jwt:
   secret: ${JWT_SECRET:dev-only-secret-change-me-suivi-chantiers-buildtrack-32chars-min}
-  access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:3600000}      # 1h
+  access-token-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:3600000} # 1h
   refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:2592000000} # 30j
+
+# Envoi d'e-mail réel (codes de réinitialisation, identifiants temporaires
+# d'entreprise approuvée). Piloté par mail.enabled : tant que c'est à
+# false, LoggingPasswordResetNotifier / LoggingEntrepriseCredentialsNotifier
+# se contentent de journaliser (pratique en dev, aucun compte SMTP requis).
+# Passé à true maintenant que des identifiants SMTP réels sont renseignés
+# ci-dessus — voir JavaMailPasswordResetNotifier et
+# JavaMailEntrepriseCredentialsNotifier, qui prennent le relais.
+mail:
+  enabled: ${MAIL_ENABLED}
+  from: ${MAIL_FROM}

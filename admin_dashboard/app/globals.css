@@ -14,3 +14,17 @@ body {
   background-color: #f59e0b;
   color: #12233a;
 }
+
+/* Le formulaire de connexion (app/login) est volontairement sombre
+   (bg-navy-900) alors que html { color-scheme: light } déclare le reste du
+   site en clair — voir la prop colorScheme="dark" posée sur son conteneur.
+   Sans ceci, l'auto-remplissage du navigateur (identifiants enregistrés)
+   réapplique un fond clair/texte sombre par-dessus nos classes Tailwind,
+   rendant le texte illisible sur le fond navy. */
+.dark-input:-webkit-autofill,
+.dark-input:-webkit-autofill:hover,
+.dark-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #ffffff;
+  -webkit-box-shadow: 0 0 0px 1000px #0c1827 inset;
+  caret-color: #ffffff;
+}

@@ -3,6 +3,7 @@
 *.log
 *.pyc
 *.swp
+.vscode/launch.json
 .DS_Store
 .atom/
 .build/

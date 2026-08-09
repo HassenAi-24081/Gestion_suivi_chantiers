@@ -158,76 +158,14 @@ class ApiService {
     _decodeBody(response);
   }
 
-  // ---------------- Entreprises ----------------
-
-  /// Inscription publique d'une entreprise (document déjà téléversé sur
-  /// Firebase Storage — voir StorageService). Démarre au statut EN_ATTENTE.
-  static Future<Entreprise> creerEntreprise({
-    required String nom,
-    String adresse = '',
-    String telephone = '',
-    String email = '',
-    required String documentJustificatifUrl,
-    required String documentJustificatifNom,
-  }) async {
-    final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/entreprises'),
-      headers: ApiConfig.headers,
-      body: json.encode({
-        'nom': nom,
-        'adresse': adresse,
-        'telephone': telephone,
-        'email': email,
-        'documentJustificatifUrl': documentJustificatifUrl,
-        'documentJustificatifNom': documentJustificatifNom,
-      }),
-    );
-    return Entreprise.fromJson(_decodeBody(response));
-  }
-
-  /// Réservé à l'interface d'administration Super Admin.
-  static Future<List<Entreprise>> fetchEntreprisesEnAttente() async {
-    final response = await http.get(
-      Uri.parse('${ApiConfig.baseUrl}/admin/entreprises/en-attente'),
-      headers: ApiConfig.headers,
-    );
-    final body = _decodeBody(response) as List<dynamic>;
-    return body.map((e) => Entreprise.fromJson(e)).toList();
-  }
-
-  /// Réservé à l'interface d'administration Super Admin.
-  static Future<Entreprise> validerEntreprise(
-      String entrepriseId, String superAdminId) async {
-    final response = await http.put(
-      Uri.parse(
-          '${ApiConfig.baseUrl}/admin/entreprises/$entrepriseId/valider?superAdminId=$superAdminId'),
-      headers: ApiConfig.headers,
-    );
-    return Entreprise.fromJson(_decodeBody(response));
-  }
-
-  /// Réservé à l'interface d'administration Super Admin.
-  static Future<Entreprise> rejeterEntreprise(
-      String entrepriseId, String superAdminId, String motif) async {
-    final response = await http.put(
-      Uri.parse(
-          '${ApiConfig.baseUrl}/admin/entreprises/$entrepriseId/rejeter?superAdminId=$superAdminId'),
-      headers: ApiConfig.headers,
-      body: json.encode({'motif': motif}),
-    );
-    return Entreprise.fromJson(_decodeBody(response));
-  }
-
   // ---------------- Demandes de création d'entreprise ----------------
   //
-  // Nouveau flux d'inscription en deux temps : dépôt public d'une demande
-  // (aucune Entreprise/Utilisateur n'existe encore), puis approbation ou
-  // rejet par un Super Admin (voir AdminEntrepriseQueueScreen). À
-  // l'approbation, le backend crée l'Entreprise et le compte
-  // ADMIN_ENTREPRISE, envoie les identifiants temporaires par e-mail au
-  // responsable, et supprime la demande — voir DemandeEntrepriseService
-  // côté backend. Remplace l'ancien `creerEntreprise` ci-dessus comme
-  // point d'entrée d'inscription.
+  // Flux d'inscription public : dépôt d'une demande (aucune
+  // Entreprise/Utilisateur n'existe encore), puis approbation ou rejet par
+  // un Super Admin (voir AdminEntrepriseQueueScreen). À l'approbation, le
+  // backend crée l'Entreprise et le compte ADMIN_ENTREPRISE, envoie les
+  // identifiants temporaires par e-mail au responsable, et supprime la
+  // demande — voir DemandeEntrepriseService côté backend.
 
   /// Dépôt public d'une demande de création d'entreprise (document déjà
   /// téléversé sur Firebase Storage — voir StorageService). Démarre au

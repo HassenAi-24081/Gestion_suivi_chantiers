@@ -50,20 +50,20 @@ public class AuthService {
     private final EntrepriseRepository entrepriseRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final PasswordResetNotifier passwordResetNotifier;
+    private final EmailService emailService;
 
     public AuthService(UtilisateurRepository utilisateurRepository,
             UtilisateurService utilisateurService,
             EntrepriseRepository entrepriseRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            PasswordResetNotifier passwordResetNotifier) {
+            EmailService emailService) {
         this.utilisateurRepository = utilisateurRepository;
         this.utilisateurService = utilisateurService;
         this.entrepriseRepository = entrepriseRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.passwordResetNotifier = passwordResetNotifier;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -150,10 +150,10 @@ public class AuthService {
     /**
      * Étape 1 : génère un code à 6 chiffres, le hache (jamais stocké en
      * clair — même logique que le mot de passe, §16.3) et le fait envoyer
-     * via {@link PasswordResetNotifier}. Répond toujours avec succès que
-     * l'email corresponde ou non à un compte, pour ne pas permettre à un
-     * tiers de vérifier par ce biais quels emails sont inscrits
-     * (énumération de comptes).
+     * via {@link EmailService}. Répond toujours avec succès que l'email
+     * corresponde ou non à un compte, pour ne pas permettre à un tiers de
+     * vérifier par ce biais quels emails sont inscrits (énumération de
+     * comptes).
      */
     @Transactional
     public void demanderReinitialisation(ForgotPasswordRequest request) {
@@ -162,7 +162,7 @@ public class AuthService {
             u.setResetCodeHash(passwordEncoder.encode(code));
             u.setResetCodeExpiration(LocalDateTime.now().plusMinutes(DUREE_VALIDITE_CODE_MINUTES));
             utilisateurRepository.save(u);
-            passwordResetNotifier.envoyerCode(u.getEmail(), code);
+            emailService.envoyerCodeReinitialisation(u.getEmail(), code, DUREE_VALIDITE_CODE_MINUTES);
         });
     }
 

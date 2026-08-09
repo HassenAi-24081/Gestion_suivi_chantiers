@@ -34,7 +34,7 @@ public class AuthController {
     /**
      * Étape 1 de l'écran « Mot de passe oublié » : envoie un code à 6
      * chiffres (valide 15 minutes) à l'adresse fournie — voir
-     * PasswordResetNotifier. Répond toujours 200 même si l'email est
+     * EmailService. Répond toujours 200 même si l'email est
      * inconnu, pour ne pas exposer quels comptes existent.
      */
     @PostMapping("/mot-de-passe-oublie")

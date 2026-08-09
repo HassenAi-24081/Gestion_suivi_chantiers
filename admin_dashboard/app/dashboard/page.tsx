@@ -3,26 +3,39 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import * as api from "@/lib/api";
-import type { DemandeEntreprise } from "@/lib/types";
+import { demandeToDossier, entrepriseToDossier, type Dossier } from "@/lib/types";
 import StatusTabs, { type StatutFilter } from "@/components/StatusTabs";
-import DemandeEntrepriseCard from "@/components/DemandeEntrepriseCard";
+import DossierCard from "@/components/DossierCard";
 
 export default function DashboardPage() {
   const { session } = useAuth();
-  const [demandes, setDemandes] = useState<DemandeEntreprise[]>([]);
+  const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [filter, setFilter] = useState<StatutFilter>("EN_ATTENTE");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Deux sources distinctes côté backend doivent être combinées pour que le
+  // dashboard montre les trois statuts :
+  //  - les demandes (EN_ATTENTE et REJETEE restent en base, voir
+  //    DemandeEntrepriseService) ;
+  //  - les entreprises déjà VALIDEE : une demande approuvée est supprimée et
+  //    remplacée par un enregistrement Entreprise, donc "Validées" ne peut
+  //    provenir que de /admin/entreprises, jamais de /admin/demandes-entreprise.
   const load = useCallback(async () => {
     if (!session) return;
     setLoading(true);
     setError(null);
     try {
-      const data = await api.listerDemandesEntreprise(session.token);
-      setDemandes(data);
+      const [demandes, entreprisesValidees] = await Promise.all([
+        api.listerDemandesEntreprise(session.token),
+        api.listerEntreprises(session.token, "VALIDEE"),
+      ]);
+      setDossiers([
+        ...demandes.map(demandeToDossier),
+        ...entreprisesValidees.map(entrepriseToDossier),
+      ]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible de charger les demandes.");
+      setError(err instanceof Error ? err.message : "Impossible de charger les dossiers.");
     } finally {
       setLoading(false);
     }
@@ -34,24 +47,18 @@ export default function DashboardPage() {
 
   const counts = useMemo(() => {
     return {
-      EN_ATTENTE: demandes.filter((d) => d.statutValidation === "EN_ATTENTE").length,
-      VALIDEE: demandes.filter((d) => d.statutValidation === "VALIDEE").length,
-      REJETEE: demandes.filter((d) => d.statutValidation === "REJETEE").length,
-      TOUTES: demandes.length,
+      EN_ATTENTE: dossiers.filter((d) => d.statutValidation === "EN_ATTENTE").length,
+      VALIDEE: dossiers.filter((d) => d.statutValidation === "VALIDEE").length,
+      REJETEE: dossiers.filter((d) => d.statutValidation === "REJETEE").length,
+      TOUTES: dossiers.length,
     };
-  }, [demandes]);
+  }, [dossiers]);
 
   const visible = useMemo(() => {
-    if (filter === "TOUTES") return demandes;
-    return demandes.filter((d) => d.statutValidation === filter);
-  }, [demandes, filter]);
+    if (filter === "TOUTES") return dossiers;
+    return dossiers.filter((d) => d.statutValidation === filter);
+  }, [dossiers, filter]);
 
-  // L'approbation crée l'Entreprise correspondante et supprime la demande
-  // côté backend (voir DemandeEntrepriseService#approuver) : la demande ne
-  // fait donc plus partie de la liste une fois traitée. Le rejet, lui,
-  // conserve la demande avec son nouveau statut. On recharge la liste
-  // depuis le serveur dans les deux cas plutôt que de patcher l'état local,
-  // pour rester fidèle à ce que le backend a réellement persisté.
   async function handleApprouver(id: string) {
     if (!session) return;
     await api.approuverDemandeEntreprise(session.token, id, session.utilisateur.id);
@@ -93,10 +100,10 @@ export default function DashboardPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {visible.map((demande) => (
-            <DemandeEntrepriseCard
-              key={demande.id}
-              demande={demande}
+          {visible.map((dossier) => (
+            <DossierCard
+              key={`${dossier.source}-${dossier.id}`}
+              dossier={dossier}
               onApprouver={handleApprouver}
               onRejeter={handleRejeter}
             />

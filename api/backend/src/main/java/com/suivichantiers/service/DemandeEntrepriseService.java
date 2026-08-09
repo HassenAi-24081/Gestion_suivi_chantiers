@@ -29,10 +29,12 @@ import java.util.List;
  *
  * L'approbation ({@link #approuver}) est le cœur du flux : Entreprise,
  * puis Utilisateur ADMIN_ENTREPRISE, mot de passe temporaire généré et
- * haché, envoi des identifiants, puis suppression de la demande — le tout
- * dans une seule transaction. Si une étape échoue (y compris l'envoi de
- * l'e-mail), tout est annulé et la demande reste EN_ATTENTE, prête à être
- * retraitée.
+ * haché, envoi des identifiants, puis suppression de la demande. Notez que
+ * {@link EmailService} intercepte volontairement ses propres erreurs
+ * d'envoi (voir SmtpEmailService) : un incident SMTP est journalisé mais
+ * ne fait pas échouer/annuler l'approbation, qui reste effective même si
+ * l'e-mail n'a pas pu partir (le mot de passe temporaire reste alors
+ * visible dans les logs serveur pour dépannage manuel).
  */
 @Service
 @Transactional(readOnly = true)
@@ -49,20 +51,20 @@ public class DemandeEntrepriseService {
     private final UtilisateurRepository utilisateurRepository;
     private final UtilisateurService utilisateurService;
     private final PasswordEncoder passwordEncoder;
-    private final EntrepriseCredentialsNotifier credentialsNotifier;
+    private final EmailService emailService;
 
     public DemandeEntrepriseService(DemandeEntrepriseRepository demandeEntrepriseRepository,
             EntrepriseRepository entrepriseRepository,
             UtilisateurRepository utilisateurRepository,
             UtilisateurService utilisateurService,
             PasswordEncoder passwordEncoder,
-            EntrepriseCredentialsNotifier credentialsNotifier) {
+            EmailService emailService) {
         this.demandeEntrepriseRepository = demandeEntrepriseRepository;
         this.entrepriseRepository = entrepriseRepository;
         this.utilisateurRepository = utilisateurRepository;
         this.utilisateurService = utilisateurService;
         this.passwordEncoder = passwordEncoder;
-        this.credentialsNotifier = credentialsNotifier;
+        this.emailService = emailService;
     }
 
     public List<DemandeEntrepriseDto> lister() {
@@ -82,7 +84,12 @@ public class DemandeEntrepriseService {
                 .orElseThrow(() -> ResourceNotFoundException.of("DemandeEntreprise", id));
     }
 
-    /** Dépôt public d'une demande de création d'entreprise. */
+    /**
+     * Dépôt public d'une demande de création d'entreprise. Un accusé de
+     * réception est envoyé immédiatement au responsable (voir
+     * {@link EmailService#envoyerConfirmationSoumission}), avant tout
+     * traitement par un Super Admin.
+     */
     @Transactional
     public DemandeEntrepriseDto creer(DemandeEntrepriseRequest request) {
         DemandeEntreprise d = new DemandeEntreprise();
@@ -97,15 +104,18 @@ public class DemandeEntrepriseService {
         d.setDocumentJustificatifUrl(request.documentJustificatifUrl());
         d.setDocumentJustificatifNom(request.documentJustificatifNom());
         d.setStatutValidation(StatutValidationEntreprise.EN_ATTENTE);
-        return DtoMapper.toDto(demandeEntrepriseRepository.save(d));
+        DemandeEntrepriseDto dto = DtoMapper.toDto(demandeEntrepriseRepository.save(d));
+        emailService.envoyerConfirmationSoumission(d.getResponsableEmail(), d.getNomEntreprise());
+        return dto;
     }
 
     /**
      * Approbation par le Super Admin : crée l'Entreprise et son compte
      * ADMIN_ENTREPRISE, envoie les identifiants temporaires, puis supprime
-     * la demande. Transactionnel de bout en bout : si une étape échoue
-     * (y compris l'envoi de l'e-mail), la demande n'est pas supprimée et
-     * aucune Entreprise/Utilisateur orphelin n'est laissé en base.
+     * la demande. Si la création de l'Entreprise/Utilisateur échoue, tout
+     * est annulé (transaction). En revanche un échec d'envoi de l'e-mail
+     * n'annule rien : il est journalisé par {@link EmailService} et
+     * l'approbation reste effective (voir la Javadoc de la classe).
      */
     @Transactional
     public EntrepriseDto approuver(Long id, Long superAdminId) {
@@ -150,7 +160,7 @@ public class DemandeEntrepriseService {
 
         // 3) Envoi des identifiants temporaires (mot de passe en clair
         //    uniquement pour cet envoi — jamais persisté).
-        credentialsNotifier.envoyerIdentifiants(admin.getEmail(), motDePasseTemporaire, entreprise.getNom());
+        emailService.envoyerIdentifiantsApprobation(admin.getEmail(), motDePasseTemporaire, entreprise.getNom());
 
         // 4) La demande n'existe plus une fois traitée avec succès.
         demandeEntrepriseRepository.delete(demande);
@@ -158,7 +168,11 @@ public class DemandeEntrepriseService {
         return DtoMapper.toDto(entreprise);
     }
 
-    /** Rejet par le Super Admin : la demande est conservée, avec son motif, pour traçabilité. */
+    /**
+     * Rejet par le Super Admin : la demande est conservée, avec son motif,
+     * pour traçabilité, et une notification est envoyée au responsable
+     * (voir {@link EmailService#envoyerNotificationRejet}).
+     */
     @Transactional
     public DemandeEntrepriseDto rejeter(Long id, Long superAdminId, String motif) {
         if (motif == null || motif.isBlank()) {
@@ -175,7 +189,9 @@ public class DemandeEntrepriseService {
         demande.setValidePar(superAdmin);
         demande.setDateValidation(LocalDateTime.now());
         demande.setMotifRejet(motif);
-        return DtoMapper.toDto(demandeEntrepriseRepository.save(demande));
+        DemandeEntrepriseDto dto = DtoMapper.toDto(demandeEntrepriseRepository.save(demande));
+        emailService.envoyerNotificationRejet(demande.getResponsableEmail(), demande.getNomEntreprise(), motif);
+        return dto;
     }
 
     private String genererMotDePasseTemporaire() {
