@@ -10,6 +10,9 @@ import com.suivichantiers.model.Utilisateur;
 import com.suivichantiers.model.enums.StatutValidationEntreprise;
 import com.suivichantiers.repository.EntrepriseRepository;
 import com.suivichantiers.repository.UtilisateurRepository;
+import com.suivichantiers.security.AuthenticatedUser;
+import com.suivichantiers.security.EntrepriseGuard;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,12 +30,16 @@ public class EntrepriseService {
 
     private final EntrepriseRepository entrepriseRepository;
     private final UtilisateurRepository utilisateurRepository;
+    private final EntrepriseGuard entrepriseGuard;
 
-    public EntrepriseService(EntrepriseRepository entrepriseRepository, UtilisateurRepository utilisateurRepository) {
+    public EntrepriseService(EntrepriseRepository entrepriseRepository, UtilisateurRepository utilisateurRepository,
+                              EntrepriseGuard entrepriseGuard) {
         this.entrepriseRepository = entrepriseRepository;
         this.utilisateurRepository = utilisateurRepository;
+        this.entrepriseGuard = entrepriseGuard;
     }
 
+    /** Réservé au Super Admin / porteurs de ENTREPRISES_GERER-VALIDER (voir @PreAuthorize du contrôleur). */
     public List<EntrepriseDto> lister() {
         return entrepriseRepository.findAll().stream().map(DtoMapper::toDto).toList();
     }
@@ -41,8 +48,26 @@ public class EntrepriseService {
         return entrepriseRepository.findByStatutValidation(statut).stream().map(DtoMapper::toDto).toList();
     }
 
-    public EntrepriseDto obtenirParId(Long id) {
-        return DtoMapper.toDto(trouverEntite(id));
+    /**
+     * Consultation d'une entreprise : réservée à la gestion plateforme
+     * (Super Admin / ENTREPRISES_GERER / ENTREPRISES_VALIDER) OU à tout
+     * utilisateur consultant les informations de base de SA PROPRE
+     * entreprise ("User Profile" — nom, email, adresse, téléphone). Un
+     * Admin Entreprise (ou tout autre rôle) ne peut jamais consulter une
+     * entreprise autre que la sienne par ce biais.
+     */
+    public EntrepriseDto obtenirParId(Long id, AuthenticatedUser demandeur) {
+        Entreprise e = trouverEntite(id);
+        boolean accesPlateforme = demandeur != null && (
+                entrepriseGuard.estSuperAdmin(demandeur)
+                        || demandeur.has(com.suivichantiers.model.enums.Permission.ENTREPRISES_GERER)
+                        || demandeur.has(com.suivichantiers.model.enums.Permission.ENTREPRISES_VALIDER));
+        boolean accesPropreEntreprise = demandeur != null
+                && id.equals(demandeur.getEntrepriseId());
+        if (!accesPlateforme && !accesPropreEntreprise) {
+            throw new AccessDeniedException("Vous ne pouvez consulter que votre propre entreprise.");
+        }
+        return DtoMapper.toDto(e);
     }
 
     Entreprise trouverEntite(Long id) {

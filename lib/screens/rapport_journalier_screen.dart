@@ -5,22 +5,25 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/mock_data.dart';
 import '../data/storage_service.dart';
-import '../models/photo_chantier.dart';
+import '../data/sync_repository.dart';
 import '../models/rapport_journalier.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sync_banner.dart';
 
-/// Photo sélectionnée en étape 3, en cours ou déjà téléversée vers
-/// Supabase Storage (bucket `photos`). L'URL n'est connue qu'une fois le
-/// téléversement terminé ; jusque là on affiche la miniature locale avec
-/// un indicateur de progression.
+/// Photo sélectionnée en étape 3 : soit en cours de téléversement, soit
+/// déjà envoyée sur Supabase Storage (`url` renseignée), soit — hors
+/// ligne — conservée localement en attendant le retour du réseau
+/// (`capture?.cheminLocal` renseigné, `horsLigne` = true). `erreur` ne
+/// concerne que les échecs qui ne sont *pas* dus à la connectivité (fichier
+/// invalide, quota dépassé…), toujours affichés comme une vraie erreur.
 class _PhotoEnCours {
   final XFile fichier;
   bool enCours;
-  String? url;
+  PhotoCapturee? capture;
+  bool horsLigne;
   String? erreur;
 
-  _PhotoEnCours({required this.fichier, this.enCours = true, this.url});
+  _PhotoEnCours({required this.fichier, this.enCours = true, this.capture, this.horsLigne = false});
 }
 
 /// Formulaire guidé en étapes — objectif annoncé dans le concept :
@@ -155,14 +158,15 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
     setState(() => _photos.add(entree));
 
     try {
-      final url = await StorageService.televerserPhotoChantier(
-        fichier,
+      final capture = await SyncRepository.capturerPhoto(
+        fichier: fichier,
         chantierId: widget.chantierId,
       );
       if (!mounted) return;
       setState(() {
         entree.enCours = false;
-        entree.url = url;
+        entree.capture = capture;
+        entree.horsLigne = capture.url == null;
       });
     } catch (_) {
       if (!mounted) return;
@@ -218,35 +222,35 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
         avancementDuJour: existant?.avancementDuJour ?? 0,
       );
 
-      final rapportEnregistre = widget.estModification
-          ? await ApiService.mettreAJourRapport(existant!.id, rapport)
-          : await ApiService.creerRapport(rapport);
+      final rapportEnregistre = await SyncRepository.envoyerRapport(
+        rapport,
+        modification: widget.estModification,
+      );
 
-      // Rattache chaque photo téléversée avec succès au rapport.
+      // Rattache chaque photo (déjà téléversée en ligne, ou différée hors
+      // ligne) au rapport — SyncRepository choisit la bonne stratégie pour
+      // chacune, y compris si le rapport lui-même n'est pas encore
+      // synchronisé (id local, résolu plus tard par SyncService).
       for (final p in _photos) {
-        final url = p.url;
-        if (url == null) continue;
-        final photo = PhotoChantier(
-          id: '',
+        final capture = p.capture;
+        if (capture == null) continue; // téléversement encore en cours ou en erreur
+        await SyncRepository.enregistrerPhoto(
+          capture: capture,
           chantierId: widget.chantierId,
           rapportId: rapportEnregistre.id,
-          tacheId: '',
-          tacheNom: '',
-          url: url,
-          latitude: 0,
-          longitude: 0,
-          horodatage: DateTime.now(),
         );
-        await ApiService.creerPhoto(photo);
       }
 
       if (!mounted) return;
+      final horsLigne = rapportEnregistre.statutSync == SyncStatus.offline;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(widget.estModification
-              ? 'Rapport mis à jour avec succès.'
-              : 'Rapport enregistré avec succès.'),
-          backgroundColor: AppColors.statusOk,
+          content: Text(horsLigne
+              ? 'Hors ligne : rapport enregistré localement, il sera synchronisé automatiquement.'
+              : (widget.estModification
+                  ? 'Rapport mis à jour avec succès.'
+                  : 'Rapport enregistré avec succès.')),
+          backgroundColor: horsLigne ? AppColors.offline : AppColors.statusOk,
         ),
       );
       Navigator.of(context).pop(true);
@@ -259,7 +263,7 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Impossible de contacter le serveur. Vérifiez votre connexion.'),
+          content: Text('Une erreur inattendue est survenue.'),
           backgroundColor: AppColors.statusDanger,
         ),
       );
@@ -276,7 +280,7 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
       ),
       body: Column(
         children: [
-          SyncBanner(status: _envoiEnCours ? SyncStatus.syncing : SyncStatus.offline),
+          const LiveSyncBanner(),
           LinearProgressIndicator(
             value: (_step + 1) / 4,
             backgroundColor: AppColors.divider,
@@ -514,6 +518,16 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
                 height: 22,
                 child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
               ),
+            ),
+          ),
+        if (p.horsLigne)
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.offline.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Center(
+              child: Icon(Icons.cloud_off_rounded, color: Colors.white, size: 20),
             ),
           ),
         if (p.erreur != null)

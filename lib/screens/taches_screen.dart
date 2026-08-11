@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../data/mock_data.dart';
 import '../models/chantier.dart';
+import '../models/permissions.dart';
 import '../models/tache.dart';
 import '../models/utilisateur.dart';
 import '../theme/app_theme.dart';
@@ -41,7 +42,7 @@ class _TachesScreenState extends State<TachesScreen> {
     });
     try {
       final chantiers = await ApiService.fetchChantiers();
-      final utilisateurs = await ApiService.fetchUtilisateurs();
+      final utilisateurs = await ApiService.fetchEquipe();
       final tachesParChantier = await Future.wait(
           chantiers.map((c) => ApiService.fetchTachesDuChantier(c.id)));
       final toutes = tachesParChantier.expand((t) => t).toList();
@@ -119,12 +120,18 @@ class _TachesScreenState extends State<TachesScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tâches')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _chargement ? null : _ouvrirCreationTache,
-        icon: const Icon(Icons.add),
-        label: const Text('Créer une tâche'),
-        backgroundColor: AppColors.orange,
-      ),
+      // Le backend (TacheController#creer) exige TACHES_GERER : ce bouton
+      // ne doit donc apparaître que pour les rôles qui l'ont (Admin
+      // Entreprise, Conducteur, Ingénieur), sous peine d'un 403 après coup
+      // pour Chef de chantier / Client, qui n'ont que TACHES_CONSULTER.
+      floatingActionButton: ApiService.utilisateurCourant.can(Permission.tachesGerer)
+          ? FloatingActionButton.extended(
+              onPressed: _chargement ? null : _ouvrirCreationTache,
+              icon: const Icon(Icons.add),
+              label: const Text('Créer une tâche'),
+              backgroundColor: AppColors.orange,
+            )
+          : null,
       body: Column(
         children: [
           Container(
@@ -188,12 +195,18 @@ class _TachesScreenState extends State<TachesScreen> {
                                 return Card(
                                   child: InkWell(
                                     borderRadius: BorderRadius.circular(18),
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => ChantierDetailScreen(
-                                            chantierId: t.chantierId),
-                                      ),
-                                    ),
+                                    onTap: () async {
+                                      final modifie = await Navigator.of(context).push<bool>(
+                                        MaterialPageRoute(
+                                          builder: (_) => CreerTacheScreen(
+                                            chantiers: _chantiersParId.values.toList(),
+                                            utilisateurs: _utilisateursParId.values.toList(),
+                                            tacheExistante: t,
+                                          ),
+                                        ),
+                                      );
+                                      if (modifie == true) _charger();
+                                    },
                                     child: Padding(
                                       padding: const EdgeInsets.all(14),
                                       child: Column(
@@ -224,12 +237,29 @@ class _TachesScreenState extends State<TachesScreen> {
                                                                 FontWeight.w700,
                                                             fontSize: 14)),
                                                     const SizedBox(height: 2),
-                                                    Text(
-                                                      chantier?.nom ?? '—',
-                                                      style: const TextStyle(
-                                                          fontSize: 12,
-                                                          color: AppColors
-                                                              .textSecondary),
+                                                    InkWell(
+                                                      onTap: () => Navigator.of(context).push(
+                                                        MaterialPageRoute(
+                                                          builder: (_) => ChantierDetailScreen(
+                                                              chantierId: t.chantierId),
+                                                        ),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        children: [
+                                                          Text(
+                                                            chantier?.nom ?? '—',
+                                                            style: const TextStyle(
+                                                                fontSize: 12,
+                                                                decoration: TextDecoration.underline,
+                                                                color: AppColors
+                                                                    .textSecondary),
+                                                          ),
+                                                          const SizedBox(width: 2),
+                                                          const Icon(Icons.open_in_new_rounded,
+                                                              size: 11, color: AppColors.textSecondary),
+                                                        ],
+                                                      ),
                                                     ),
                                                   ],
                                                 ),

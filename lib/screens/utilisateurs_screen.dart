@@ -3,6 +3,7 @@ import 'package:suivi_chantiers/models/utilisateur.dart';
 import '../data/mock_data.dart';
 import '../theme/app_theme.dart';
 import 'auth/add_user.dart';
+import 'user_detail_screen.dart';
 
 /// Écran "Utilisateurs" — annuaire de tous les membres de l'entreprise,
 /// tous chantiers confondus. Auparavant seul un onglet "Équipe" existait
@@ -134,6 +135,9 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
                       final u = utilisateurs[i];
                       return Card(
                         child: ListTile(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => UserDetailScreen(utilisateurId: u.id)),
+                          ),
                           contentPadding:
                               const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           leading: CircleAvatar(
@@ -168,15 +172,8 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
                               ],
                             ],
                           ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.edit_outlined,
-                                size: 19, color: AppColors.textSecondary),
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Modifier ${u.nomComplet} — à venir.')),
-                              );
-                            },
-                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded,
+                              size: 20, color: AppColors.textSecondary),
                         ),
                       );
                     },

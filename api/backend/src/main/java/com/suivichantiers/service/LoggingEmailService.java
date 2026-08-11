@@ -45,4 +45,22 @@ public class LoggingEmailService implements EmailService {
         log.info("[Demande soumise] Accusé de réception pour {} (entreprise « {} »). {}",
                 email, nomEntreprise, AUCUN_ENVOI);
     }
+
+    @Override
+    public void envoyerNotificationAffectationTache(
+            String email,
+            String prenomDestinataire,
+            String titreTache,
+            String descriptionTache,
+            String nomChantier,
+            String dateDebutFormatee,
+            String dateFinFormatee,
+            String prioriteLabel,
+            String statutLabel
+    ) {
+        log.info(
+                "[Tâche assignée] {} — « {} » sur le chantier « {} » ({} → {}, priorité {}, statut {}) pour {}. {}",
+                prenomDestinataire, titreTache, nomChantier, dateDebutFormatee, dateFinFormatee,
+                prioriteLabel, statutLabel, email, AUCUN_ENVOI);
+    }
 }

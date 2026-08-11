@@ -86,24 +86,41 @@ class _ChantierDetailScreenState extends State<ChantierDetailScreen> {
 
     final chantier = _chantier!;
     final indicateur = _indicateurs?.indicateurSante ?? Indicateur.ok;
+    final user = ApiService.utilisateurCourant;
+
+    // Onglets filtrés selon les permissions du rôle connecté : chacun
+    // reflète exactement la permission exigée par le contrôleur backend
+    // correspondant (TacheController/RapportJournalierController pour
+    // Planning/Rapports, UtilisateurController#listerEquipe pour Équipe),
+    // afin qu'un rôle qui n'a pas le droit de consulter ces données (ex.
+    // Client) ne voie même pas l'onglet plutôt que d'atterrir sur un 403.
+    // Budget et Photos ne dépendent que de Permission.chantiersConsulter,
+    // commune à tous les rôles, donc toujours affichés.
+    final onglets = <(String, Widget)>[
+      if (user.can(Permission.tachesConsulter))
+        ('Planning', Padding(
+          padding: const EdgeInsets.all(12),
+          child: _PlanningTab(chantierId: widget.chantierId),
+        )),
+      if (user.can(Permission.rapportsConsulter))
+        ('Rapports', _RapportsTab(chantierId: widget.chantierId)),
+      ('Budget', BudgetScreen(chantierId: widget.chantierId, embedded: true)),
+      ('Photos', GaleriePhotosScreen(chantierId: widget.chantierId, embedded: true)),
+      if (user.can(Permission.equipeConsulter))
+        ('Équipe', _EquipeTab(chantierId: widget.chantierId)),
+    ];
 
     return DefaultTabController(
-      length: 5,
+      length: onglets.length,
       child: Scaffold(
         appBar: AppBar(
           title: Text(chantier.nom, overflow: TextOverflow.ellipsis),
-          bottom: const TabBar(
+          bottom: TabBar(
             isScrollable: true,
             indicatorColor: AppColors.orange,
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
-            tabs: [
-              Tab(text: 'Planning'),
-              Tab(text: 'Rapports'),
-              Tab(text: 'Budget'),
-              Tab(text: 'Photos'),
-              Tab(text: 'Équipe'),
-            ],
+            tabs: [for (final o in onglets) Tab(text: o.$1)],
           ),
         ),
         floatingActionButton: ApiService.utilisateurCourant.can(Permission.rapportsCreer)
@@ -156,16 +173,7 @@ class _ChantierDetailScreenState extends State<ChantierDetailScreen> {
             ),
             Expanded(
               child: TabBarView(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: _PlanningTab(chantierId: widget.chantierId),
-                  ),
-                  _RapportsTab(chantierId: widget.chantierId),
-                  BudgetScreen(chantierId: widget.chantierId, embedded: true),
-                  GaleriePhotosScreen(chantierId: widget.chantierId, embedded: true),
-                  _EquipeTab(chantierId: widget.chantierId),
-                ],
+                children: [for (final o in onglets) o.$2],
               ),
             ),
           ],
@@ -202,7 +210,7 @@ class _PlanningTabState extends State<_PlanningTab> {
     });
     try {
       final taches = await ApiService.fetchTachesDuChantier(widget.chantierId);
-      final utilisateurs = await ApiService.fetchUtilisateurs();
+      final utilisateurs = await ApiService.fetchEquipe();
       if (!mounted) return;
       setState(() {
         _taches = taches;
@@ -308,11 +316,7 @@ class _RapportsTabState extends State<_RapportsTab> {
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, i) {
           final r = rapports[i];
-          final syncColor = switch (r.statutSync) {
-            SyncStatus.offline => AppColors.offline,
-            SyncStatus.syncing => AppColors.syncing,
-            SyncStatus.synced => AppColors.synced,
-          };
+          final syncColor = r.statutSync.color;
           return Card(
             child: ListTile(
               onTap: () async {
@@ -337,11 +341,7 @@ class _RapportsTabState extends State<_RapportsTab> {
               ),
               isThreeLine: r.incidents.isNotEmpty,
               trailing: Icon(
-                switch (r.statutSync) {
-                  SyncStatus.offline => Icons.cloud_off_rounded,
-                  SyncStatus.syncing => Icons.sync_rounded,
-                  SyncStatus.synced => Icons.cloud_done_rounded,
-                },
+                r.statutSync.icon,
                 color: syncColor,
                 size: 18,
               ),
@@ -378,7 +378,7 @@ class _EquipeTabState extends State<_EquipeTab> {
       _erreur = null;
     });
     try {
-      final tous = await ApiService.fetchUtilisateurs();
+      final tous = await ApiService.fetchEquipe();
       final equipe = tous.where((u) => u.chantiersAssignes.contains(widget.chantierId)).toList();
       if (!mounted) return;
       setState(() {

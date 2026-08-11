@@ -25,6 +25,7 @@ class AppColors {
   static const Color offline = Color(0xFF6B7280);
   static const Color syncing = Color(0xFFF59E0B);
   static const Color synced = Color(0xFF22C55E);
+  static const Color syncError = Color(0xFFEF4444);
 
   // Radii du design system (--r-lg / --r-md)
   static const double radiusLg = 16;
@@ -502,4 +503,35 @@ extension IndicateurX on Indicateur {
   }
 }
 
-enum SyncStatus { offline, syncing, synced }
+/// Statut de synchronisation — `error` ajouté pour le mode hors ligne (§10.4) :
+/// une opération dont l'envoi au serveur a échoué (après reprise réseau)
+/// reste visible distinctement d'un simple "en attente hors connexion".
+enum SyncStatus { offline, syncing, synced, error }
+
+extension SyncStatusX on SyncStatus {
+  Color get color {
+    switch (this) {
+      case SyncStatus.offline:
+        return AppColors.offline;
+      case SyncStatus.syncing:
+        return AppColors.syncing;
+      case SyncStatus.synced:
+        return AppColors.synced;
+      case SyncStatus.error:
+        return AppColors.syncError;
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case SyncStatus.offline:
+        return Icons.cloud_off_rounded;
+      case SyncStatus.syncing:
+        return Icons.sync_rounded;
+      case SyncStatus.synced:
+        return Icons.cloud_done_rounded;
+      case SyncStatus.error:
+        return Icons.sync_problem_rounded;
+    }
+  }
+}

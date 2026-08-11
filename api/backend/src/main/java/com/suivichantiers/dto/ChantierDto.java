@@ -5,6 +5,7 @@ import java.time.LocalDate;
 /** Miroir JSON de frontend/lib/models/chantier.dart#Chantier. */
 public record ChantierDto(
         String id,
+        String entrepriseId,
         String nom,
         String description,
         String adresse,

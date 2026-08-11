@@ -18,10 +18,10 @@ spring:
         format_sql: true
 
   mail:
-    host: ${SMTP_HOST}
-    port: ${SMTP_PORT}
-    username: ${SMTP_USERNAME}
-    password: ${SMTP_PASSWORD}
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:hassenboba128@gmail.com}
+    password: ${SMTP_PASSWORD:hojv tfgh hhyn taxd}
     properties:
       mail:
         smtp:
@@ -30,7 +30,7 @@ spring:
             enable: true
 
 server:
-  port: 8081
+  port: 8080
 
 # Authentification JWT (§16.1 du rapport de stage) : jeton d'accès signé
 # HMAC-SHA256, durée de vie limitée, renouvelé via /api/auth/refresh.
@@ -50,5 +50,5 @@ jwt:
 # ci-dessus — voir JavaMailPasswordResetNotifier et
 # JavaMailEntrepriseCredentialsNotifier, qui prennent le relais.
 mail:
-  enabled: ${MAIL_ENABLED}
-  from: ${MAIL_FROM}
+  enabled: ${MAIL_ENABLED:true}
+  from: ${MAIL_FROM:hassenboba128@gmail.com}

@@ -3,19 +3,25 @@ package com.suivichantiers.service;
 import com.suivichantiers.dto.ChantierDto;
 import com.suivichantiers.dto.ChantierIndicateursDto;
 import com.suivichantiers.dto.ChantierRequest;
+import com.suivichantiers.exception.BadRequestException;
 import com.suivichantiers.exception.ResourceNotFoundException;
 import com.suivichantiers.mapper.DtoMapper;
 import com.suivichantiers.model.Chantier;
 import com.suivichantiers.model.Depense;
+import com.suivichantiers.model.Entreprise;
 import com.suivichantiers.model.Tache;
 import com.suivichantiers.model.Utilisateur;
 import com.suivichantiers.model.enums.ChantierStatut;
 import com.suivichantiers.model.enums.StatutDepense;
 import com.suivichantiers.repository.ChantierRepository;
 import com.suivichantiers.repository.DepenseRepository;
+import com.suivichantiers.repository.EntrepriseRepository;
 import com.suivichantiers.repository.TacheRepository;
 import com.suivichantiers.repository.UtilisateurRepository;
+import com.suivichantiers.security.AuthenticatedUser;
+import com.suivichantiers.security.EntrepriseGuard;
 import com.suivichantiers.util.EnumMapper;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,25 +48,39 @@ public class ChantierService {
     private final TacheRepository tacheRepository;
     private final DepenseRepository depenseRepository;
     private final UtilisateurRepository utilisateurRepository;
+    private final EntrepriseRepository entrepriseRepository;
+    private final EntrepriseGuard entrepriseGuard;
 
     public ChantierService(
             ChantierRepository chantierRepository,
             TacheRepository tacheRepository,
             DepenseRepository depenseRepository,
-            UtilisateurRepository utilisateurRepository
+            UtilisateurRepository utilisateurRepository,
+            EntrepriseRepository entrepriseRepository,
+            EntrepriseGuard entrepriseGuard
     ) {
         this.chantierRepository = chantierRepository;
         this.tacheRepository = tacheRepository;
         this.depenseRepository = depenseRepository;
         this.utilisateurRepository = utilisateurRepository;
+        this.entrepriseRepository = entrepriseRepository;
+        this.entrepriseGuard = entrepriseGuard;
     }
 
-    public List<ChantierDto> listerTous() {
-        return chantierRepository.findAll().stream().map(DtoMapper::toDto).toList();
+    /**
+     * Isolation multi-entreprise : le Super Admin voit tous les chantiers
+     * (gestion plateforme) ; tout autre utilisateur ne voit que les
+     * chantiers de sa propre entreprise.
+     */
+    public List<ChantierDto> listerTous(AuthenticatedUser utilisateur) {
+        List<Chantier> chantiers = entrepriseGuard.estSuperAdmin(utilisateur)
+                ? chantierRepository.findAll()
+                : chantierRepository.findByEntreprise_Id(utilisateur.getEntrepriseId());
+        return chantiers.stream().map(DtoMapper::toDto).toList();
     }
 
-    public ChantierDto obtenirParId(Long id) {
-        return DtoMapper.toDto(trouverEntite(id));
+    public ChantierDto obtenirParId(Long id, AuthenticatedUser utilisateur) {
+        return DtoMapper.toDto(trouverEntiteVerifiee(id, utilisateur));
     }
 
     Chantier trouverEntite(Long id) {
@@ -68,29 +88,69 @@ public class ChantierService {
                 .orElseThrow(() -> ResourceNotFoundException.of("Chantier", id));
     }
 
-    @Transactional
-    public ChantierDto creer(ChantierRequest request) {
-        Chantier c = new Chantier();
-        appliquerRequest(c, request);
-        return DtoMapper.toDto(chantierRepository.save(c));
-    }
-
-    @Transactional
-    public ChantierDto mettreAJour(Long id, ChantierRequest request) {
+    /**
+     * Point d'entrée utilisé par les autres services (Tache, Depense,
+     * Photo, RapportJournalier, Alerte) : récupère le chantier ET vérifie
+     * au passage qu'il appartient bien à l'entreprise de l'appelant —
+     * cette vérification est appliquée côté serveur, donc impossible à
+     * contourner par un appel direct à l'API.
+     */
+    Chantier trouverEntiteVerifiee(Long id, AuthenticatedUser utilisateur) {
         Chantier c = trouverEntite(id);
-        appliquerRequest(c, request);
+        entrepriseGuard.verifierChantier(c, utilisateur);
+        return c;
+    }
+
+    @Transactional
+    public ChantierDto creer(ChantierRequest request, AuthenticatedUser utilisateur) {
+        Chantier c = new Chantier();
+        c.setEntreprise(resoudreEntrepriseCreation(request, utilisateur));
+        appliquerRequest(c, request, utilisateur);
         return DtoMapper.toDto(chantierRepository.save(c));
     }
 
     @Transactional
-    public void supprimer(Long id) {
-        if (!chantierRepository.existsById(id)) {
-            throw ResourceNotFoundException.of("Chantier", id);
-        }
-        chantierRepository.deleteById(id);
+    public ChantierDto mettreAJour(Long id, ChantierRequest request, AuthenticatedUser utilisateur) {
+        Chantier c = trouverEntiteVerifiee(id, utilisateur);
+        // L'entreprise propriétaire n'est jamais modifiable via cette route
+        // (un chantier ne peut pas "changer d'entreprise" en cours de
+        // route) : seul son contenu est mis à jour.
+        appliquerRequest(c, request, utilisateur);
+        return DtoMapper.toDto(chantierRepository.save(c));
     }
 
-    private void appliquerRequest(Chantier c, ChantierRequest request) {
+    @Transactional
+    public void supprimer(Long id, AuthenticatedUser utilisateur) {
+        Chantier c = trouverEntiteVerifiee(id, utilisateur);
+        chantierRepository.delete(c);
+    }
+
+    /**
+     * Détermine l'entreprise propriétaire d'un nouveau chantier : toujours
+     * celle de l'utilisateur qui le crée, sauf pour le Super Admin (qui
+     * n'appartient à aucune entreprise) où elle doit être fournie
+     * explicitement dans la requête. Le champ `entrepriseId` de la requête
+     * est ignoré pour tout autre rôle — on ne fait jamais confiance à une
+     * valeur fournie par le client pour déterminer un périmètre de
+     * sécurité.
+     */
+    private Entreprise resoudreEntrepriseCreation(ChantierRequest request, AuthenticatedUser utilisateur) {
+        if (entrepriseGuard.estSuperAdmin(utilisateur)) {
+            if (request.entrepriseId() == null || request.entrepriseId().isBlank()) {
+                throw new BadRequestException(
+                        "entrepriseId est obligatoire pour un Super Admin créant un chantier.");
+            }
+            return entrepriseRepository.findById(Long.valueOf(request.entrepriseId()))
+                    .orElseThrow(() -> ResourceNotFoundException.of("Entreprise", request.entrepriseId()));
+        }
+        if (utilisateur == null || utilisateur.getEntrepriseId() == null) {
+            throw new AccessDeniedException("Aucune entreprise de rattachement pour cet utilisateur.");
+        }
+        return entrepriseRepository.findById(utilisateur.getEntrepriseId())
+                .orElseThrow(() -> ResourceNotFoundException.of("Entreprise", utilisateur.getEntrepriseId()));
+    }
+
+    private void appliquerRequest(Chantier c, ChantierRequest request, AuthenticatedUser utilisateur) {
         c.setNom(request.nom());
         c.setDescription(request.description());
         c.setAdresse(request.adresse());
@@ -113,8 +173,19 @@ public class ChantierService {
         if (request.equipeIds() != null) {
             Set<Utilisateur> equipe = new HashSet<>();
             for (String uid : request.equipeIds()) {
-                equipe.add(utilisateurRepository.findById(Long.valueOf(uid))
-                        .orElseThrow(() -> ResourceNotFoundException.of("Utilisateur", uid)));
+                Utilisateur membre = utilisateurRepository.findById(Long.valueOf(uid))
+                        .orElseThrow(() -> ResourceNotFoundException.of("Utilisateur", uid));
+                // Un chantier ne peut être affecté qu'à des utilisateurs de
+                // sa propre entreprise — empêche de faire fuiter la
+                // visibilité d'un chantier vers une autre entreprise en y
+                // affectant un de ses membres.
+                if (c.getEntreprise() != null
+                        && (membre.getEntreprise() == null
+                            || !membre.getEntreprise().getId().equals(c.getEntreprise().getId()))) {
+                    throw new BadRequestException(
+                            "L'utilisateur " + uid + " n'appartient pas à l'entreprise de ce chantier.");
+                }
+                equipe.add(membre);
             }
             c.setEquipe(equipe);
         }
@@ -199,8 +270,8 @@ public class ChantierService {
     }
 
     /** Point d'entrée agrégé consommé par GET /api/chantiers/{id}/indicateurs. */
-    public ChantierIndicateursDto calculerIndicateurs(Long chantierId) {
-        Chantier chantier = trouverEntite(chantierId);
+    public ChantierIndicateursDto calculerIndicateurs(Long chantierId, AuthenticatedUser utilisateur) {
+        Chantier chantier = trouverEntiteVerifiee(chantierId, utilisateur);
         LocalDateTime maintenant = LocalDateTime.now();
         double reel = avancementReel(chantierId);
         double theorique = avancementTheorique(chantierId, maintenant);

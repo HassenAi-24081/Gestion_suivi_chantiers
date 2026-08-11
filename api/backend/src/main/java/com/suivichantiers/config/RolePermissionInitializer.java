@@ -33,25 +33,39 @@ public class RolePermissionInitializer implements CommandLineRunner {
     private static final Map<RoleType, Set<Permission>> PERMISSIONS_PAR_DEFAUT = Map.of(
             SUPER_ADMIN, EnumSet.of(
                     PLATEFORME_GERER, ENTREPRISES_GERER, ENTREPRISES_VALIDER, UTILISATEURS_GERER_GLOBAL,
-                    CHANTIERS_CONSULTER, CHANTIERS_GERER, ALERTES_CONSULTER
+                    CHANTIERS_CONSULTER, CHANTIERS_GERER, ALERTES_CONSULTER, EQUIPE_CONSULTER
             ),
             ADMIN_ENTREPRISE, EnumSet.of(
                     ENTREPRISE_UTILISATEURS_GERER, ENTREPRISE_PROJETS_GERER,
                     CHANTIERS_CONSULTER, CHANTIERS_GERER, TACHES_CONSULTER, TACHES_GERER,
-                    RAPPORTS_CONSULTER, RAPPORTS_VALIDER, DEPENSES_VALIDER, ALERTES_CONSULTER
+                    RAPPORTS_CONSULTER, RAPPORTS_VALIDER, DEPENSES_VALIDER, ALERTES_CONSULTER,
+                    EQUIPE_CONSULTER
             ),
             CONDUCTEUR, EnumSet.of(
                     CHANTIERS_CONSULTER, TACHES_CONSULTER, TACHES_GERER,
-                    RAPPORTS_CONSULTER, RAPPORTS_VALIDER, PHOTOS_GERER, DEPENSES_CREER, ALERTES_CONSULTER
+                    RAPPORTS_CONSULTER, RAPPORTS_VALIDER, PHOTOS_GERER, DEPENSES_CREER, ALERTES_CONSULTER,
+                    EQUIPE_CONSULTER
             ),
+            // CHEF_CHANTIER : ALERTES_CONSULTER et EQUIPE_CONSULTER ajoutés — ce rôle
+            // a accès aux mêmes écrans Planning/Alertes que CONDUCTEUR et INGENIEUR
+            // dans l'app mobile (voir AccueilScreen/ChantierDetailScreen, onglets
+            // communs à tous les rôles de terrain) ; il lui manquait ces deux
+            // permissions, provoquant un refus d'accès (403) bien que l'écran lui
+            // soit destiné.
             CHEF_CHANTIER, EnumSet.of(
                     CHANTIERS_CONSULTER, TACHES_CONSULTER, RAPPORTS_CONSULTER, RAPPORTS_CREER,
-                    PHOTOS_GERER, DEPENSES_CREER
+                    PHOTOS_GERER, DEPENSES_CREER, ALERTES_CONSULTER, EQUIPE_CONSULTER
             ),
             INGENIEUR, EnumSet.of(
                     CHANTIERS_CONSULTER, TACHES_CONSULTER, TACHES_GERER,
-                    RAPPORTS_CONSULTER, RAPPORTS_CREER, PHOTOS_GERER, ALERTES_CONSULTER
+                    RAPPORTS_CONSULTER, RAPPORTS_CREER, PHOTOS_GERER, ALERTES_CONSULTER,
+                    EQUIPE_CONSULTER
             ),
+            // CLIENT : accès volontairement limité à la consultation des chantiers
+            // (avancement, budget, photos) — pas de visibilité sur le planning
+            // interne des tâches, les rapports journaliers, l'annuaire de
+            // l'entreprise ni les alertes internes. Voir AccueilScreen côté mobile
+            // pour le masquage cohérent des onglets correspondants.
             CLIENT, EnumSet.of(
                     CHANTIERS_CONSULTER
             )

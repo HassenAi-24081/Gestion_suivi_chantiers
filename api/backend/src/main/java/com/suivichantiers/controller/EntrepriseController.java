@@ -2,9 +2,11 @@ package com.suivichantiers.controller;
 
 import com.suivichantiers.dto.EntrepriseDto;
 import com.suivichantiers.dto.EntrepriseRequest;
+import com.suivichantiers.security.AuthenticatedUser;
 import com.suivichantiers.service.EntrepriseService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import java.util.List;
 
@@ -38,9 +40,17 @@ public class EntrepriseController {
         return ResponseEntity.status(HttpStatus.CREATED).body(entrepriseService.creer(request));
     }
 
-    @PreAuthorize("hasAnyAuthority('ENTREPRISES_GERER','ENTREPRISES_VALIDER','ENTREPRISE_UTILISATEURS_GERER')")
+    /**
+     * Aucune restriction par permission ici (au-delà de l'authentification
+     * globale, cf. SecurityConfig) : tout utilisateur authentifié doit
+     * pouvoir consulter les informations de base de SA PROPRE entreprise
+     * ("User Profile"). Le contrôle d'accès fin (gestion plateforme vs.
+     * propre entreprise uniquement) est appliqué dans
+     * EntrepriseService#obtenirParId.
+     */
     @GetMapping("/{id}")
-    public EntrepriseDto obtenir(@PathVariable Long id) {
-        return entrepriseService.obtenirParId(id);
+    public EntrepriseDto obtenir(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+        return entrepriseService.obtenirParId(id, utilisateur);
     }
 }
+

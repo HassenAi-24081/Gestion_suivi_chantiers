@@ -8,6 +8,16 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record ChantierRequest(
+        /**
+         * Renseigné uniquement quand un Super Admin crée un chantier pour le
+         * compte d'une entreprise (il n'appartient lui-même à aucune
+         * entreprise). Ignoré pour tout autre rôle : leur chantier est
+         * toujours rattaché à leur propre entreprise, jamais à celle
+         * indiquée dans la requête (voir ChantierService#creer) — un champ
+         * client ne doit jamais pouvoir faire déborder un chantier hors de
+         * l'entreprise de son auteur.
+         */
+        String entrepriseId,
         @NotBlank String nom,
         String description,
         @NotBlank String adresse,

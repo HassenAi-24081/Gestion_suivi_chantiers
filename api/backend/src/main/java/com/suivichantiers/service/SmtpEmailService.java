@@ -84,6 +84,32 @@ public class SmtpEmailService implements EmailService {
                         "Vous recevrez un e-mail dès qu'une décision aura été prise.");
     }
 
+    @Override
+    public void envoyerNotificationAffectationTache(
+            String email,
+            String prenomDestinataire,
+            String titreTache,
+            String descriptionTache,
+            String nomChantier,
+            String dateDebutFormatee,
+            String dateFinFormatee,
+            String prioriteLabel,
+            String statutLabel
+    ) {
+        boolean aDescription = descriptionTache != null && !descriptionTache.isBlank();
+        envoyer(email,
+                "BuildTrack — Nouvelle tâche assignée : " + titreTache,
+                "Bonjour " + prenomDestinataire + ",\n\n" +
+                        "Une tâche vient de vous être assignée sur le chantier « " + nomChantier + " ».\n\n" +
+                        "  Tâche : " + titreTache + "\n" +
+                        (aDescription ? "  Description : " + descriptionTache + "\n" : "") +
+                        "  Chantier : " + nomChantier + "\n" +
+                        "  Période : du " + dateDebutFormatee + " au " + dateFinFormatee + "\n" +
+                        "  Priorité : " + prioriteLabel + "\n" +
+                        "  Statut : " + statutLabel + "\n\n" +
+                        "Connectez-vous à l'application BuildTrack pour consulter tous les détails de cette tâche.");
+    }
+
     private void envoyer(String to, String subject, String body) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

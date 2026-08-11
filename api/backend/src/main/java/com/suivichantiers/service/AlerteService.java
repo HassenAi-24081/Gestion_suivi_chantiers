@@ -11,61 +11,92 @@ import com.suivichantiers.model.enums.RoleType;
 import com.suivichantiers.model.enums.TypeAlerte;
 import com.suivichantiers.repository.AlerteRepository;
 import com.suivichantiers.repository.ChantierRepository;
+import com.suivichantiers.repository.UtilisateurRepository;
+import com.suivichantiers.security.AuthenticatedUser;
+import com.suivichantiers.security.EntrepriseGuard;
 
 import jakarta.validation.constraints.NotNull;
 
 import org.springframework.lang.NonNull;
-// import com.suivichantiers.util.EnumMapper;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 /**
  * §12.2/12.3 : génère automatiquement une alerte quand un chantier bascule
  * en vigilance/critique (retard ou dépassement budgétaire), notifiée
  * (§12.4) au conducteur de travaux et/ou à la direction selon le type.
- * La notification push (Firebase Cloud Messaging, §8) n'est pas
- * implémentée ici — ce service se contente de persister l'alerte, prête à
- * être relayée par un connecteur FCM séparé.
+ *
+ * Isolation multi-entreprise : une alerte est toujours consultée soit par
+ * son destinataire (self), soit par l'encadrement de la même entreprise que
+ * le chantier concerné — jamais par un tiers d'une autre entreprise, même
+ * s'il connaît/devine l'id.
  */
 @Service
 @Transactional(readOnly = true)
 public class AlerteService {
 
+    private static final Set<RoleType> ROLES_ENCADREMENT =
+            Set.of(RoleType.ADMIN_ENTREPRISE, RoleType.SUPER_ADMIN);
+
     private final AlerteRepository alerteRepository;
     private final ChantierRepository chantierRepository;
+    private final UtilisateurRepository utilisateurRepository;
     private final ChantierService chantierService;
+    private final EntrepriseGuard entrepriseGuard;
 
     public AlerteService(
             AlerteRepository alerteRepository,
             ChantierRepository chantierRepository,
-            ChantierService chantierService) {
+            UtilisateurRepository utilisateurRepository,
+            ChantierService chantierService,
+            EntrepriseGuard entrepriseGuard) {
         this.alerteRepository = alerteRepository;
         this.chantierRepository = chantierRepository;
+        this.utilisateurRepository = utilisateurRepository;
         this.chantierService = chantierService;
+        this.entrepriseGuard = entrepriseGuard;
     }
 
-    public List<AlerteDto> listerParUtilisateur(Long utilisateurId) {
+    /**
+     * Un utilisateur ne peut consulter que ses propres alertes, sauf un
+     * rôle d'encadrement (admin entreprise / super admin) consultant celles
+     * d'un membre de sa propre entreprise.
+     */
+    public List<AlerteDto> listerParUtilisateur(Long utilisateurId, AuthenticatedUser demandeur) {
+        verifierAccesUtilisateurCible(utilisateurId, demandeur);
         return alerteRepository.findByUtilisateur_IdOrderByDateDeclenchementDesc(utilisateurId)
                 .stream().map(DtoMapper::toDto).toList();
     }
 
-    public List<AlerteDto> listerNonLuesParUtilisateur(Long utilisateurId) {
+    public List<AlerteDto> listerNonLuesParUtilisateur(Long utilisateurId, AuthenticatedUser demandeur) {
+        verifierAccesUtilisateurCible(utilisateurId, demandeur);
         return alerteRepository.findByUtilisateur_IdAndLueFalseOrderByDateDeclenchementDesc(utilisateurId)
                 .stream().map(DtoMapper::toDto).toList();
     }
 
-    public List<AlerteDto> listerParChantier(Long chantierId) {
+    public List<AlerteDto> listerParChantier(Long chantierId, AuthenticatedUser demandeur) {
+        Chantier chantier = chantierRepository.findById(chantierId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Chantier", chantierId));
+        entrepriseGuard.verifierChantier(chantier, demandeur);
         return alerteRepository.findByChantier_IdOrderByDateDeclenchementDesc(chantierId)
                 .stream().map(DtoMapper::toDto).toList();
     }
 
     @Transactional
-    public AlerteDto marquerLue(@NonNull Long id) {
+    public AlerteDto marquerLue(@NonNull Long id, AuthenticatedUser demandeur) {
         Alerte a = alerteRepository.findById(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("Alerte", id));
+        entrepriseGuard.verifierChantier(a.getChantier(), demandeur);
+        boolean estDestinataire = demandeur != null && demandeur.estAuteur(a.getUtilisateur().getId());
+        boolean estEncadrement = demandeur != null && ROLES_ENCADREMENT.contains(demandeur.getRole());
+        if (!estDestinataire && !estEncadrement) {
+            throw new AccessDeniedException("Seul le destinataire de l'alerte (ou l'encadrement) peut la marquer lue.");
+        }
         a.setLue(true);
         return DtoMapper.toDto(alerteRepository.save(a));
     }
@@ -76,9 +107,10 @@ public class AlerteService {
      * alerte équivalente non lue n'existe déjà (évite le spam de doublons).
      */
     @Transactional
-    public List<AlerteDto> genererPourChantier(@NonNull Long chantierId) {
+    public List<AlerteDto> genererPourChantier(@NonNull Long chantierId, AuthenticatedUser demandeur) {
         Chantier chantier = chantierRepository.findById(chantierId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Chantier", chantierId));
+        entrepriseGuard.verifierChantier(chantier, demandeur);
 
         if (chantier.getStatut() != ChantierStatut.EN_COURS) {
             return List.of();
@@ -143,5 +175,26 @@ public class AlerteService {
                 .filter(u -> u.getRole() != null && u.getRole().getNom() == roleVise)
                 .findFirst()
                 .orElse(null);
+    }
+
+    /**
+     * Vérifie que le demandeur peut consulter les alertes de l'utilisateur
+     * ciblé : soit c'est lui-même, soit c'est un rôle d'encadrement de la
+     * même entreprise que la cible, soit un Super Admin.
+     */
+    private void verifierAccesUtilisateurCible(Long utilisateurCibleId, AuthenticatedUser demandeur) {
+        if (entrepriseGuard.estSuperAdmin(demandeur)) {
+            return;
+        }
+        if (entrepriseGuard.estSoiMeme(utilisateurCibleId, demandeur)) {
+            return;
+        }
+        Utilisateur cible = utilisateurRepository.findById(utilisateurCibleId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Utilisateur", utilisateurCibleId));
+        boolean estEncadrement = demandeur != null && ROLES_ENCADREMENT.contains(demandeur.getRole());
+        if (!estEncadrement) {
+            throw new AccessDeniedException("Vous ne pouvez consulter que vos propres alertes.");
+        }
+        entrepriseGuard.verifierUtilisateurCible(cible, demandeur);
     }
 }

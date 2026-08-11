@@ -48,4 +48,24 @@ public interface EmailService {
      * Admin.
      */
     void envoyerConfirmationSoumission(String email, String nomEntreprise);
+
+    /**
+     * Affectation d'une tâche à un utilisateur (création d'une tâche avec
+     * un responsable, ou changement de responsable sur une tâche
+     * existante) — voir TacheService#notifierResponsableSiAssigne. Les
+     * dates et labels de statut/priorité sont déjà formatés en français
+     * par l'appelant : cette interface reste volontairement indépendante
+     * des types d'entité/énumération du domaine.
+     */
+    void envoyerNotificationAffectationTache(
+            String email,
+            String prenomDestinataire,
+            String titreTache,
+            String descriptionTache,
+            String nomChantier,
+            String dateDebutFormatee,
+            String dateFinFormatee,
+            String prioriteLabel,
+            String statutLabel
+    );
 }

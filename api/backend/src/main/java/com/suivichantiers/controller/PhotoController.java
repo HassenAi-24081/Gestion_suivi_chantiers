@@ -2,9 +2,11 @@ package com.suivichantiers.controller;
 
 import com.suivichantiers.dto.PhotoDto;
 import com.suivichantiers.dto.PhotoRequest;
+import com.suivichantiers.security.AuthenticatedUser;
 import com.suivichantiers.service.PhotoService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,32 +25,36 @@ public class PhotoController {
 
     @PreAuthorize("hasAuthority('CHANTIERS_CONSULTER')")
     @GetMapping("/chantiers/{chantierId}/photos")
-    public List<PhotoDto> listerParChantier(@PathVariable Long chantierId) {
-        return photoService.listerParChantier(chantierId);
+    public List<PhotoDto> listerParChantier(@PathVariable Long chantierId,
+                                             @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+        return photoService.listerParChantier(chantierId, utilisateur);
     }
 
     @PreAuthorize("hasAuthority('CHANTIERS_CONSULTER')")
     @GetMapping("/photos/{id}")
-    public PhotoDto obtenir(@PathVariable Long id) {
-        return photoService.obtenirParId(id);
+    public PhotoDto obtenir(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+        return photoService.obtenirParId(id, utilisateur);
     }
 
     @PreAuthorize("hasAuthority('PHOTOS_GERER')")
     @PostMapping("/photos")
-    public ResponseEntity<PhotoDto> creer(@Valid @RequestBody PhotoRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(photoService.creer(request));
+    public ResponseEntity<PhotoDto> creer(@Valid @RequestBody PhotoRequest request,
+                                           @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(photoService.creer(request, utilisateur));
     }
 
     @PreAuthorize("hasAuthority('PHOTOS_GERER')")
     @PutMapping("/photos/{id}")
-    public PhotoDto mettreAJour(@PathVariable Long id, @Valid @RequestBody PhotoRequest request) {
-        return photoService.mettreAJour(id, request);
+    public PhotoDto mettreAJour(@PathVariable Long id, @Valid @RequestBody PhotoRequest request,
+                                 @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+        return photoService.mettreAJour(id, request, utilisateur);
     }
 
     @PreAuthorize("hasAuthority('PHOTOS_GERER')")
     @DeleteMapping("/photos/{id}")
-    public ResponseEntity<Void> supprimer(@PathVariable Long id) {
-        photoService.supprimer(id);
+    public ResponseEntity<Void> supprimer(@PathVariable Long id,
+                                           @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+        photoService.supprimer(id, utilisateur);
         return ResponseEntity.noContent().build();
     }
 }

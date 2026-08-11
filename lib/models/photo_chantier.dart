@@ -39,7 +39,10 @@ class PhotoChantier {
     );
   }
 
-  Map<String, dynamic> toRequestJson() => {
+  /// `idClientSync` permet la déduplication côté serveur si cette photo a
+  /// déjà été envoyée par la file de synchronisation hors ligne (§10.1),
+  /// même principe que RapportJournalier#toRequestJson.
+  Map<String, dynamic> toRequestJson({String? idClientSync}) => {
         'chantierId': chantierId,
         'rapportId': rapportId,
         if (tacheId.isNotEmpty) 'tacheId': tacheId,
@@ -47,7 +50,37 @@ class PhotoChantier {
         'latitude': latitude,
         'longitude': longitude,
         'annotations': annotations,
+        if (idClientSync != null) 'idClientSync': idClientSync,
       };
+
+  /// Représentation complète (symétrique de [fromJson]) — utilisée pour
+  /// stocker une copie affichable de cette photo dans la file de
+  /// synchronisation hors ligne (§10.2).
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'chantierId': chantierId,
+        'rapportId': rapportId,
+        'tacheId': tacheId,
+        'tacheNom': tacheNom,
+        'url': url,
+        'latitude': latitude,
+        'longitude': longitude,
+        'horodatage': horodatage.toIso8601String(),
+        'annotations': annotations,
+      };
+
+  PhotoChantier copyWith({String? id, String? rapportId, String? url}) => PhotoChantier(
+        id: id ?? this.id,
+        chantierId: chantierId,
+        rapportId: rapportId ?? this.rapportId,
+        tacheId: tacheId,
+        tacheNom: tacheNom,
+        url: url ?? this.url,
+        latitude: latitude,
+        longitude: longitude,
+        horodatage: horodatage,
+        annotations: annotations,
+      );
 
   bool get estAnnotee => annotations.isNotEmpty;
 }

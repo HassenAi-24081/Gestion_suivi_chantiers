@@ -15,6 +15,7 @@ import com.suivichantiers.repository.ChantierRepository;
 import com.suivichantiers.repository.RapportJournalierRepository;
 import com.suivichantiers.repository.UtilisateurRepository;
 import com.suivichantiers.security.AuthenticatedUser;
+import com.suivichantiers.security.EntrepriseGuard;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,17 +27,11 @@ import java.util.Set;
  * §12.5 / consigne de mise à jour : un rapport dont le statut de validation
  * est {@link StatutValidationRapport#VALIDE} (approuvé par le conducteur de
  * travaux) devient IMMUABLE — toute tentative de modification échoue avec
- * une erreur explicite, quel que soit l'appelant. C'est cette règle,
- * vérifiée ici côté service (donc impossible à contourner par un appel
- * direct à l'API), qui remplace/complète l'ancienne règle basée uniquement
- * sur `signe`. `idClientSync` permet de dédupliquer les envois de la file
- * de synchronisation offline-first (§10.1).
+ * une erreur explicite, quel que soit l'appelant.
  *
- * Les rôles autorisés à créer/modifier le contenu d'un rapport (chef de
- * chantier essentiellement) sont contrôlés en amont par
- * {@code @PreAuthorize} sur RapportJournalierController ; ce service
- * applique en plus la règle "seul l'auteur — ou un rôle d'encadrement —
- * peut modifier tant que le rapport n'est pas approuvé".
+ * Isolation multi-entreprise : un rapport journalier n'a pas de lien direct
+ * vers Entreprise ; son périmètre est toujours dérivé de son Chantier de
+ * rattachement (voir security.EntrepriseGuard#verifierChantier).
  */
 @Service
 @Transactional(readOnly = true)
@@ -49,28 +44,28 @@ public class RapportJournalierService {
     private final RapportJournalierRepository rapportRepository;
     private final ChantierRepository chantierRepository;
     private final UtilisateurRepository utilisateurRepository;
+    private final EntrepriseGuard entrepriseGuard;
 
     public RapportJournalierService(
             RapportJournalierRepository rapportRepository,
             ChantierRepository chantierRepository,
-            UtilisateurRepository utilisateurRepository
+            UtilisateurRepository utilisateurRepository,
+            EntrepriseGuard entrepriseGuard
     ) {
         this.rapportRepository = rapportRepository;
         this.chantierRepository = chantierRepository;
         this.utilisateurRepository = utilisateurRepository;
+        this.entrepriseGuard = entrepriseGuard;
     }
 
-    public List<RapportJournalierDto> listerParChantier(Long chantierId) {
+    public List<RapportJournalierDto> listerParChantier(Long chantierId, AuthenticatedUser utilisateur) {
+        entrepriseGuard.verifierChantier(trouverChantier(chantierId), utilisateur);
         return rapportRepository.findByChantier_IdOrderByDateDesc(chantierId)
                 .stream().map(DtoMapper::toDto).toList();
     }
 
-    public RapportJournalierDto obtenirParId(Long id) {
-        return DtoMapper.toDto(trouverEntite(id));
-    }
-
-    Long trouverIdEntite(Long id) {
-        return trouverEntite(id).getId();
+    public RapportJournalierDto obtenirParId(Long id, AuthenticatedUser utilisateur) {
+        return DtoMapper.toDto(trouverEntiteVerifiee(id, utilisateur));
     }
 
     RapportJournalier trouverEntite(Long id) {
@@ -78,19 +73,37 @@ public class RapportJournalierService {
                 .orElseThrow(() -> ResourceNotFoundException.of("Rapport journalier", id));
     }
 
+    RapportJournalier trouverEntiteVerifiee(Long id, AuthenticatedUser utilisateur) {
+        RapportJournalier r = trouverEntite(id);
+        entrepriseGuard.verifierChantier(r.getChantier(), utilisateur);
+        return r;
+    }
+
+    private Chantier trouverChantier(Long chantierId) {
+        return chantierRepository.findById(chantierId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Chantier", chantierId));
+    }
+
     @Transactional
     public RapportJournalierDto creer(RapportJournalierRequest request, AuthenticatedUser auteur) {
         if (request.idClientSync() != null) {
             var existant = rapportRepository.findByIdClientSync(request.idClientSync());
             if (existant.isPresent()) {
+                // Vérifie quand même l'appartenance à l'entreprise avant de renvoyer
+                // le rapport dédupliqué — un idClientSync ne doit pas permettre de
+                // lire un rapport d'une autre entreprise en le "rejouant".
+                entrepriseGuard.verifierChantier(existant.get().getChantier(), auteur);
                 return DtoMapper.toDto(existant.get());
             }
         }
 
         Chantier chantier = chantierRepository.findById(Long.valueOf(request.chantierId()))
                 .orElseThrow(() -> ResourceNotFoundException.of("Chantier", request.chantierId()));
+        entrepriseGuard.verifierChantier(chantier, auteur);
+
         Utilisateur utilisateur = utilisateurRepository.findById(Long.valueOf(request.utilisateurId()))
                 .orElseThrow(() -> ResourceNotFoundException.of("Utilisateur", request.utilisateurId()));
+        verifierMemeEntreprise(utilisateur, chantier, request.utilisateurId());
 
         // Un utilisateur ne peut créer un rapport qu'en son propre nom, sauf
         // rôle d'encadrement (admin entreprise / super admin) agissant pour
@@ -113,7 +126,7 @@ public class RapportJournalierService {
 
     @Transactional
     public RapportJournalierDto mettreAJour(Long id, RapportJournalierRequest request, AuthenticatedUser demandeur) {
-        RapportJournalier r = trouverEntite(id);
+        RapportJournalier r = trouverEntiteVerifiee(id, demandeur);
 
         verifierModifiable(r);
         verifierAutorisationEcriture(r, demandeur);
@@ -130,15 +143,15 @@ public class RapportJournalierService {
      * admin entreprise, super admin — §Utilisateurs cibles/6.2).
      */
     @Transactional
-    public RapportJournalierDto valider(Long id, StatutValidationRapport statut) {
-        RapportJournalier r = trouverEntite(id);
+    public RapportJournalierDto valider(Long id, StatutValidationRapport statut, AuthenticatedUser demandeur) {
+        RapportJournalier r = trouverEntiteVerifiee(id, demandeur);
         r.setStatutValidation(statut);
         return DtoMapper.toDto(rapportRepository.save(r));
     }
 
     @Transactional
     public void supprimer(Long id, AuthenticatedUser demandeur) {
-        RapportJournalier r = trouverEntite(id);
+        RapportJournalier r = trouverEntiteVerifiee(id, demandeur);
         verifierModifiable(r);
         verifierAutorisationEcriture(r, demandeur);
         rapportRepository.delete(r);
@@ -147,9 +160,7 @@ public class RapportJournalierService {
     /**
      * Un rapport ne peut être édité que tant qu'il n'a pas été approuvé.
      * Une fois VALIDE par le conducteur de travaux, il devient en lecture
-     * seule pour tout le monde — cette règle remplace l'ancien verrou basé
-     * uniquement sur la signature, qui empêchait à tort toute correction
-     * avant validation (ex. rapport signé puis rejeté, à corriger).
+     * seule pour tout le monde.
      */
     private void verifierModifiable(RapportJournalier r) {
         if (r.getStatutValidation() == StatutValidationRapport.VALIDE) {
@@ -184,6 +195,15 @@ public class RapportJournalierService {
             if (request.signe() && r.getStatutValidation() == StatutValidationRapport.BROUILLON) {
                 r.setStatutValidation(StatutValidationRapport.EN_ATTENTE_VALIDATION);
             }
+        }
+    }
+
+    private void verifierMemeEntreprise(Utilisateur u, Chantier chantier, String refId) {
+        Long entrepriseChantier = chantier.getEntreprise() != null ? chantier.getEntreprise().getId() : null;
+        Long entrepriseUtilisateur = u.getEntreprise() != null ? u.getEntreprise().getId() : null;
+        if (entrepriseChantier == null || !entrepriseChantier.equals(entrepriseUtilisateur)) {
+            throw new BadRequestException(
+                    "L'utilisateur " + refId + " n'appartient pas à l'entreprise de ce chantier.");
         }
     }
 }

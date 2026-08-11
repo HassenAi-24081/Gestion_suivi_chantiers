@@ -81,4 +81,38 @@ class RapportJournalier {
         'avancementDuJour': avancementDuJour,
         if (idClientSync != null) 'idClientSync': idClientSync,
       };
+
+  /// Représentation complète (symétrique de [fromJson]) — utilisée pour
+  /// stocker une copie affichable de ce rapport dans la file de
+  /// synchronisation hors ligne (§10.2), afin qu'il apparaisse dans les
+  /// listes avant même d'avoir été confirmé par le serveur.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'chantierId': chantierId,
+        'utilisateurId': utilisateurId,
+        'date': date.toIso8601String(),
+        'meteo': meteo,
+        'effectif': effectif,
+        'incidents': incidents,
+        'observations': observations,
+        'signe': signe,
+        'statutSync': statutSync.name,
+        'statutValidation': statutValidation.name,
+        'avancementDuJour': avancementDuJour,
+      };
+
+  RapportJournalier copyWith({String? id, SyncStatus? statutSync}) => RapportJournalier(
+        id: id ?? this.id,
+        chantierId: chantierId,
+        utilisateurId: utilisateurId,
+        date: date,
+        meteo: meteo,
+        effectif: effectif,
+        incidents: incidents,
+        observations: observations,
+        signe: signe,
+        statutSync: statutSync ?? this.statutSync,
+        statutValidation: statutValidation,
+        avancementDuJour: avancementDuJour,
+      );
 }

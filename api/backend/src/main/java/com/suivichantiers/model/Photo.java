@@ -57,4 +57,10 @@ public class Photo {
     @CollectionTable(name = "photo_annotations", joinColumns = @JoinColumn(name = "photo_id"))
     @Column(name = "annotation", length = 500)
     private List<String> annotations = new ArrayList<>();
+
+    /** Identifiant généré côté client au moment de l'écriture locale hors
+     * ligne, utilisé pour dédupliquer les envois de la file de synchronisation (§10.1) —
+     * même principe que RapportJournalier#idClientSync. */
+    @Column(name = "id_client_sync", unique = true)
+    private String idClientSync;
 }

@@ -25,6 +25,7 @@ enum Permission {
   depensesValider,
   photosGerer,
   alertesConsulter,
+  equipeConsulter,
 }
 
 /// Miroir de `config/RolePermissionInitializer.java` (jeu de permissions
@@ -39,6 +40,7 @@ const Map<RoleUtilisateur, Set<Permission>> _permissionsParRole = {
     Permission.chantiersConsulter,
     Permission.chantiersGerer,
     Permission.alertesConsulter,
+    Permission.equipeConsulter,
   },
   RoleUtilisateur.adminEntreprise: {
     Permission.entrepriseUtilisateursGerer,
@@ -51,6 +53,7 @@ const Map<RoleUtilisateur, Set<Permission>> _permissionsParRole = {
     Permission.rapportsValider,
     Permission.depensesValider,
     Permission.alertesConsulter,
+    Permission.equipeConsulter,
   },
   RoleUtilisateur.conducteur: {
     Permission.chantiersConsulter,
@@ -61,7 +64,12 @@ const Map<RoleUtilisateur, Set<Permission>> _permissionsParRole = {
     Permission.photosGerer,
     Permission.depensesCreer,
     Permission.alertesConsulter,
+    Permission.equipeConsulter,
   },
+  // CHEF_CHANTIER : alertesConsulter et equipeConsulter ajoutés pour rester
+  // synchronisé avec RolePermissionInitializer côté serveur — ce rôle a
+  // accès aux mêmes onglets Planning/Alertes que Conducteur et Ingénieur
+  // dans l'app (voir AccueilScreen/ChantierDetailScreen).
   RoleUtilisateur.chefChantier: {
     Permission.chantiersConsulter,
     Permission.tachesConsulter,
@@ -69,6 +77,8 @@ const Map<RoleUtilisateur, Set<Permission>> _permissionsParRole = {
     Permission.rapportsCreer,
     Permission.photosGerer,
     Permission.depensesCreer,
+    Permission.alertesConsulter,
+    Permission.equipeConsulter,
   },
   RoleUtilisateur.ingenieur: {
     Permission.chantiersConsulter,
@@ -78,7 +88,13 @@ const Map<RoleUtilisateur, Set<Permission>> _permissionsParRole = {
     Permission.rapportsCreer,
     Permission.photosGerer,
     Permission.alertesConsulter,
+    Permission.equipeConsulter,
   },
+  // CLIENT : accès volontairement limité à la consultation des chantiers
+  // (avancement, budget, photos) — pas de planning interne, de rapports
+  // journaliers, d'annuaire ni d'alertes internes. Voir AccueilScreen /
+  // ChantierDetailScreen pour le masquage cohérent des onglets
+  // correspondants.
   RoleUtilisateur.client: {
     Permission.chantiersConsulter,
   },

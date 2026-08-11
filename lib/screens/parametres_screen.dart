@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
+import 'about_screen.dart';
 import 'synchronisation_screen.dart';
+import 'terms_screen.dart';
 
 /// Écran "Paramètres" — préférences générales, données/synchronisation et
 /// informations sur l'application. N'existait pas auparavant.
@@ -105,13 +107,17 @@ class _ParametresScreenState extends State<ParametresScreen> {
                 ListTile(
                   title: const Text('À propos de l\'application'),
                   trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
-                  onTap: () {},
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AboutScreen()),
+                  ),
                 ),
                 const Divider(height: 1, indent: 16),
                 ListTile(
                   title: const Text("Conditions d'utilisation"),
                   trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
-                  onTap: () {},
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const TermsScreen()),
+                  ),
                 ),
               ],
             ),

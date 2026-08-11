@@ -46,9 +46,20 @@ class _AccueilScreenState extends State<AccueilScreen> {
       final indicateurs = await ApiService.fetchIndicateursPourChantiers(chantiers);
       var alertesNonLues = 0;
       final user = ApiService.utilisateurCourant;
-      if (user != null) {
-        final alertes = await ApiService.fetchAlertesUtilisateur(user.id, nonLues: true);
-        alertesNonLues = alertes.length;
+      // Le badge d'alertes est une donnée secondaire : un rôle sans
+      // Permission.alertesConsulter (ex. Client) n'y a pas accès côté
+      // serveur (403, voir AlerteController). On ne tente donc l'appel que
+      // si le rôle en a le droit, et on l'isole dans son propre try/catch
+      // pour qu'un échec ici (réseau, etc.) ne fasse jamais échouer tout
+      // l'écran d'accueil — sinon la liste des chantiers, elle-même
+      // parfaitement accessible, disparaîtrait aussi.
+      if (user != null && user.can(Permission.alertesConsulter)) {
+        try {
+          final alertes = await ApiService.fetchAlertesUtilisateur(user.id, nonLues: true);
+          alertesNonLues = alertes.length;
+        } catch (_) {
+          alertesNonLues = 0;
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -66,32 +77,75 @@ class _AccueilScreenState extends State<AccueilScreen> {
     }
   }
 
+  /// Onglets de la navigation basse, filtrés selon les permissions du rôle
+  /// connecté : un onglet dont l'écran dépend d'une permission que le rôle
+  /// n'a pas (ex. Client, qui n'a ni Permission.tachesConsulter ni
+  /// Permission.alertesConsulter — voir permissions.dart) ne doit pas être
+  /// proposé du tout, plutôt que d'amener sur un écran qui échouera
+  /// systématiquement avec un 403 côté serveur. "Chantiers" et "Dashboard"
+  /// ne reposent que sur Permission.chantiersConsulter, commune à tous les
+  /// rôles authentifiés.
+  List<_NavTab> get _onglets {
+    final user = ApiService.utilisateurCourant;
+    return [
+      _NavTab(
+        icon: Icons.home_outlined,
+        label: 'Chantiers',
+        titre: 'Mes chantiers',
+        proprebAppBar: false,
+        builder: (_) => _buildAccueil(),
+      ),
+      if (user.can(Permission.tachesConsulter))
+        _NavTab(
+          icon: Icons.checklist_rounded,
+          label: 'Tâches',
+          titre: 'Tâches',
+          proprebAppBar: true,
+          builder: (_) => const TachesScreen(),
+        ),
+      if (user.can(Permission.alertesConsulter))
+        _NavTab(
+          icon: Icons.notifications_outlined,
+          label: 'Alertes',
+          titre: 'Alertes',
+          proprebAppBar: true,
+          builder: (_) => const AlertesScreen(),
+          badge: _alertesNonLues,
+        ),
+      _NavTab(
+        icon: Icons.dashboard_outlined,
+        label: 'Dashboard',
+        titre: 'Dashboard',
+        proprebAppBar: false,
+        builder: (_) => const DashboardScreen(),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ApiService.utilisateurCourant;
+    final onglets = _onglets;
+    // Les permissions ne changent pas en cours de session : si l'index
+    // courant déborde (ex. juste après une reconnexion sous un autre
+    // rôle), on retombe sur le premier onglet plutôt que de planter.
+    final index = _navIndex < onglets.length ? _navIndex : 0;
+    final onglet = onglets[index];
+    final Widget body = onglet.builder(context);
 
-    final titres = ['Mes chantiers', 'Tâches', 'Alertes', 'Dashboard'];
-    final Widget body = switch (_navIndex) {
-      0 => _buildAccueil(),
-      1 => const TachesScreen(),
-      2 => const AlertesScreen(),
-      _ => const DashboardScreen(),
-    };
-    final estEcranAvecPropreAppBar = _navIndex == 1 || _navIndex == 2;
-
-    if (estEcranAvecPropreAppBar) {
+    if (onglet.proprebAppBar) {
       // Tâches et Alertes gèrent déjà leur propre AppBar (titre + actions).
       return Scaffold(
         body: body,
-        bottomNavigationBar: _buildBottomNav(),
+        bottomNavigationBar: _buildBottomNav(onglets, index),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(titres[_navIndex]),
+        title: Text(onglet.titre),
         actions: [
-          if (_navIndex == 0)
+          if (index == 0)
             IconButton(
               icon: Icon(_vueCarte ? Icons.list_rounded : Icons.map_outlined),
               tooltip: _vueCarte ? 'Vue liste' : 'Vue carte',
@@ -116,7 +170,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
         ],
       ),
       body: body,
-      floatingActionButton: (_navIndex == 0 && ApiService.utilisateurCourant.can(Permission.chantiersGerer))
+      floatingActionButton: (index == 0 && ApiService.utilisateurCourant.can(Permission.chantiersGerer))
           ? FloatingActionButton.extended(
               backgroundColor: AppColors.orange,
               icon: const Icon(Icons.add, color: Colors.white),
@@ -130,27 +184,27 @@ class _AccueilScreenState extends State<AccueilScreen> {
               },
             )
           : null,
-      bottomNavigationBar: _buildBottomNav(),
+      bottomNavigationBar: _buildBottomNav(onglets, index),
     );
   }
 
-  Widget _buildBottomNav() {
+  Widget _buildBottomNav(List<_NavTab> onglets, int index) {
     return BottomNavigationBar(
-      currentIndex: _navIndex,
+      currentIndex: index,
       onTap: (i) => setState(() => _navIndex = i),
       items: [
-        const BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Chantiers'),
-        const BottomNavigationBarItem(icon: Icon(Icons.checklist_rounded), label: 'Tâches'),
-        BottomNavigationBarItem(
-          icon: Badge(
-            label: Text('$_alertesNonLues'),
-            isLabelVisible: _alertesNonLues > 0,
-            backgroundColor: AppColors.statusDanger,
-            child: const Icon(Icons.notifications_outlined),
+        for (final o in onglets)
+          BottomNavigationBarItem(
+            icon: o.badge != null
+                ? Badge(
+                    label: Text('${o.badge}'),
+                    isLabelVisible: o.badge! > 0,
+                    backgroundColor: AppColors.statusDanger,
+                    child: Icon(o.icon),
+                  )
+                : Icon(o.icon),
+            label: o.label,
           ),
-          label: 'Alertes',
-        ),
-        const BottomNavigationBarItem(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
       ],
     );
   }
@@ -179,7 +233,7 @@ class _AccueilScreenState extends State<AccueilScreen> {
 
     return Column(
       children: [
-        const SyncBanner(status: SyncStatus.synced),
+        const LiveSyncBanner(),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _charger,
@@ -282,4 +336,24 @@ class _FakeMapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Description d'un onglet de la navigation basse, incluant la permission
+/// implicite qui conditionne sa présence (voir [_AccueilScreenState._onglets]).
+class _NavTab {
+  final IconData icon;
+  final String label;
+  final String titre;
+  final bool proprebAppBar;
+  final WidgetBuilder builder;
+  final int? badge;
+
+  const _NavTab({
+    required this.icon,
+    required this.label,
+    required this.titre,
+    required this.proprebAppBar,
+    required this.builder,
+    this.badge,
+  });
 }

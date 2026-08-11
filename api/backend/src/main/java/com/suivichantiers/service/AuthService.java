@@ -75,6 +75,20 @@ public class AuthService {
                     "Le rôle Super Admin ne peut pas être créé via cette route publique ; " +
                             "utilisez l'interface d'administration web dédiée.");
         }
+        if (role == RoleType.ADMIN_ENTREPRISE) {
+            // Isolation multi-entreprise : un Admin Entreprise a accès à
+            // TOUTES les données de son entreprise (utilisateurs, budgets,
+            // etc.). Le laisser se créer lui-même via cette route publique
+            // en fournissant n'importe quel entrepriseId permettrait à
+            // quiconque de prendre le contrôle administratif d'une
+            // entreprise tierce. Ce rôle n'est donc créé qu'à la validation
+            // d'une demande de création d'entreprise (voir
+            // DemandeEntrepriseService), jamais par auto-inscription.
+            throw new AuthException(
+                    "Le rôle Admin Entreprise ne peut pas être créé via cette route publique ; " +
+                            "il est attribué automatiquement lors de la validation d'une demande de création " +
+                            "d'entreprise.");
+        }
 
         Utilisateur u = construire(request, role);
         Utilisateur enregistre = utilisateurRepository.save(u);

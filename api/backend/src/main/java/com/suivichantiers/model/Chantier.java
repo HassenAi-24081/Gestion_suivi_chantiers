@@ -35,6 +35,17 @@ public class Chantier {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * Entreprise propriétaire du chantier — clé de voûte du cloisonnement
+     * multi-entreprise (isolation stricte des données, voir
+     * security.EntrepriseGuard). Tâches, rapports, photos, dépenses et
+     * alertes n'ont pas de lien direct vers Entreprise : leur portée est
+     * toujours dérivée de ce champ via leur chantier de rattachement.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "entreprise_id", nullable = false)
+    private Entreprise entreprise;
+
     @NotBlank
     @Column(nullable = false)
     private String nom;

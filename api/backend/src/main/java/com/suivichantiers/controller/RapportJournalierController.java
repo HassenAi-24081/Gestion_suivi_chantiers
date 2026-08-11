@@ -17,13 +17,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Rapports journaliers — permissions alignées sur la matrice §6.2 :
- * RAPPORTS_CONSULTER (lecture, tous rôles de terrain/encadrement),
- * RAPPORTS_CREER (saisie/édition avant approbation — chef de chantier,
- * ingénieur) et RAPPORTS_VALIDER (approbation/rejet — conducteur, admin
- * entreprise, super admin). Le Client n'a aucune de ces permissions et
- * n'a donc pas accès aux rapports journaliers, conformément au tableau
- * de permissions du rapport de stage.
+ * Rapports journaliers — permissions alignées sur la matrice §6.2, avec en
+ * plus l'isolation multi-entreprise appliquée dans RapportJournalierService
+ * (un rapport n'est jamais accessible en dehors de sa propre entreprise,
+ * quel que soit le rôle de l'appelant).
  */
 @RestController
 @RequestMapping("/api")
@@ -37,14 +34,15 @@ public class RapportJournalierController {
 
     @PreAuthorize("hasAuthority('RAPPORTS_CONSULTER')")
     @GetMapping("/chantiers/{chantierId}/rapports")
-    public List<RapportJournalierDto> listerParChantier(@PathVariable Long chantierId) {
-        return rapportService.listerParChantier(chantierId);
+    public List<RapportJournalierDto> listerParChantier(@PathVariable Long chantierId,
+                                                          @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+        return rapportService.listerParChantier(chantierId, utilisateur);
     }
 
     @PreAuthorize("hasAuthority('RAPPORTS_CONSULTER')")
     @GetMapping("/rapports/{id}")
-    public RapportJournalierDto obtenir(@PathVariable Long id) {
-        return rapportService.obtenirParId(id);
+    public RapportJournalierDto obtenir(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+        return rapportService.obtenirParId(id, utilisateur);
     }
 
     /** Saisie d'un nouveau rapport — réservée au chef de chantier (et rôles assimilés). */
@@ -57,12 +55,6 @@ public class RapportJournalierController {
         return ResponseEntity.status(HttpStatus.CREATED).body(rapportService.creer(request, utilisateur));
     }
 
-    /**
-     * Modification du contenu — réservée à l'auteur (ou à l'encadrement),
-     * et refusée si le rapport a déjà été approuvé (voir
-     * RapportJournalierService#verifierModifiable — appliqué côté service,
-     * donc impossible à contourner même en appelant l'API directement).
-     */
     @PreAuthorize("hasAuthority('RAPPORTS_CREER')")
     @PutMapping("/rapports/{id}")
     public RapportJournalierDto mettreAJour(
@@ -80,9 +72,10 @@ public class RapportJournalierController {
      */
     @PreAuthorize("hasAuthority('RAPPORTS_VALIDER')")
     @PatchMapping("/rapports/{id}/validation")
-    public RapportJournalierDto valider(@PathVariable Long id, @RequestBody Map<String, String> body) {
+    public RapportJournalierDto valider(@PathVariable Long id, @RequestBody Map<String, String> body,
+                                         @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         StatutValidationRapport statut = EnumMapper.statutValidationFromDart(body.get("statut"));
-        return rapportService.valider(id, statut);
+        return rapportService.valider(id, statut, utilisateur);
     }
 
     @PreAuthorize("hasAuthority('RAPPORTS_CREER')")

@@ -93,6 +93,7 @@ public final class DtoMapper {
     public static ChantierDto toDto(Chantier c) {
         return new ChantierDto(
                 c.getId().toString(),
+                c.getEntreprise() != null ? c.getEntreprise().getId().toString() : null,
                 c.getNom(),
                 c.getDescription(),
                 c.getAdresse(),

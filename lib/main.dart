@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'data/sync_service.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
@@ -13,6 +16,13 @@ Future<void> main() async {
   );
   
   await initializeDateFormatting('fr_FR');
+
+  // Démarre la détection de connectivité et la synchronisation
+  // automatique en arrière-plan (§10.3) — ne bloque pas le démarrage de
+  // l'app : si l'appareil est hors ligne dès le lancement, le bandeau
+  // global le reflète dès que SyncService a fait son premier contrôle.
+  unawaited(SyncService.instance.demarrer());
+
   runApp(const SuiviChantiersApp());
 }
 

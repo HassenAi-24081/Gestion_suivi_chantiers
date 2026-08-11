@@ -85,6 +85,28 @@ class Tache {
         'avancement': avancement,
         'statut': statut.name,
         'priorite': priorite.name,
+        // Le backend (TacheRequest.responsableId) est optionnel et attend
+        // `null` en son absence — jamais une chaîne vide, qui ferait
+        // échouer la conversion `Long.valueOf("")` côté serveur (erreur
+        // 500). Voir TacheService#appliquerRequest.
+        'responsableId': responsableId.isEmpty ? null : responsableId,
+        'dependances': dependances,
+      };
+
+  /// Représentation complète (symétrique de [fromJson]) — utilisée pour
+  /// stocker une copie de cette tâche dans la file de synchronisation
+  /// hors ligne (§10.2) afin de rejouer la mise à jour d'avancement une
+  /// fois le réseau revenu.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'chantierId': chantierId,
+        'titre': titre,
+        'description': description,
+        'dateDebut': dateDebut.toIso8601String(),
+        'dateFin': dateFin.toIso8601String(),
+        'avancement': avancement,
+        'statut': statut.name,
+        'priorite': priorite.name,
         'responsableId': responsableId,
         'dependances': dependances,
       };

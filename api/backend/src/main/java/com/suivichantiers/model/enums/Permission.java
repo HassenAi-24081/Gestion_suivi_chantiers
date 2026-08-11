@@ -34,5 +34,13 @@ public enum Permission {
 
     // Photos et alertes
     PHOTOS_GERER,
-    ALERTES_CONSULTER
+    ALERTES_CONSULTER,
+
+    // Annuaire en lecture seule (noms/coordonnées des collègues de
+    // l'entreprise) — utilisé par les écrans Planning (Gantt), Tâches et
+    // Équipe pour afficher les responsables assignés. Distinct de
+    // ENTREPRISE_UTILISATEURS_GERER/UTILISATEURS_GERER_GLOBAL qui portent
+    // sur la GESTION des comptes (créer/modifier/désactiver), réservée aux
+    // rôles d'encadrement — voir UtilisateurController.
+    EQUIPE_CONSULTER
 }

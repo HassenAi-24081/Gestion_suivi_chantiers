@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -122,6 +123,29 @@ class StorageService {
   }) async {
     final Uint8List octets = await fichier.readAsBytes();
     final ref = 'chantiers/$chantierId/${_cleObjetSure(fichier.name)}';
+
+    await supabase.storage.from('photos').uploadBinary(
+          ref,
+          octets,
+          fileOptions: const FileOptions(cacheControl: '3600', upsert: false),
+        );
+
+    return supabase.storage.from('photos').getPublicUrl(ref);
+  }
+
+  /// Variante de [televerserPhotoChantier] à partir d'un chemin de fichier
+  /// local plutôt que d'un [XFile] fraîchement capturé — utilisée par
+  /// [SyncService] pour téléverser, une fois le réseau revenu, une photo
+  /// prise hors ligne et dont seul le fichier local (copié dans le
+  /// répertoire de documents de l'app, voir `sync_repository.dart`) a
+  /// survécu au redémarrage de l'application.
+  static Future<String> televerserPhotoChantierDepuisChemin(
+    String chemin, {
+    required String chantierId,
+  }) async {
+    final fichier = File(chemin);
+    final Uint8List octets = await fichier.readAsBytes();
+    final ref = 'chantiers/$chantierId/${_cleObjetSure(chemin.split(Platform.pathSeparator).last)}';
 
     await supabase.storage.from('photos').uploadBinary(
           ref,
