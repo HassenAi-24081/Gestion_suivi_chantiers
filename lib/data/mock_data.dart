@@ -17,6 +17,7 @@ import '../models/utilisateur_detail.dart';
 import '../theme/app_theme.dart' show SyncStatus;
 import 'local_db.dart';
 import 'network_utils.dart';
+import 'session_service.dart';
 
 /// Configuration et bas niveau HTTP partagés par tous les appels API.
 ///
@@ -25,16 +26,27 @@ import 'network_utils.dart';
 /// voir api/backend/src/main/resources/application.properties). Sur un
 /// appareil physique ou iOS, remplacer par l'adresse IP réelle du serveur.
 ///
-/// L'API est protégée par jeton JWT (§16.1) : chaque requête (hors
-/// /auth/login et /auth/register) doit porter l'en-tête
-/// `Authorization: Bearer <token>` — voir [ApiService.token] et [headers].
+/// L'API est protégée par access token JWT (§16.1) : chaque requête (hors
+/// /api/auth/**) doit porter l'en-tête `Authorization: Bearer <token>` —
+/// voir [ApiService.token]/[headers]. Un access token expiré est
+/// automatiquement renouvelé via [refreshToken] par [ApiClient], de façon
+/// transparente pour l'appelant.
 class ApiConfig {
   ApiConfig._();
 
   static const String baseUrl = 'http://192.168.100.5:8081/api';
 
-  /// Jeton JWT courant, renseigné après [ApiService.login]/[ApiService.register].
+  /// Access token JWT courant, de courte durée de vie — renseigné après
+  /// [ApiService.login]/[ApiService.register], et renouvelé automatiquement
+  /// par [ApiClient] lorsqu'il expire.
   static String? token;
+
+  /// Jeton de rafraîchissement courant (longue durée de vie), échangé par
+  /// [ApiClient] contre un nouvel access token via `POST /auth/refresh`
+  /// quand ce dernier a expiré. `null` tant qu'aucune connexion n'a eu
+  /// lieu, ou après une déconnexion / un rafraîchissement définitivement
+  /// refusé par le serveur.
+  static String? refreshToken;
 
   static Map<String, String> get headers => {
         'Content-Type': 'application/json',
@@ -72,6 +84,163 @@ dynamic _decodeBody(http.Response response) {
   throw ApiException(response.statusCode, message);
 }
 
+/// Enrobe `package:http` pour TOUTES les requêtes vers des routes
+/// authentifiées (tout /api/** hors /api/auth/**, voir SecurityConfig côté
+/// backend) : quand une requête échoue en 401 parce que l'access token a
+/// expiré, [ApiClient] échange automatiquement le jeton de rafraîchissement
+/// contre un nouveau couple de jetons (`POST /auth/refresh`) puis rejoue la
+/// requête d'origine UNE fois — aucun appelant (écrans, [ApiService]) n'a
+/// besoin de s'en soucier, exactement comme la connexion automatique déjà
+/// gérée par [SessionService]/[SplashScreen].
+///
+/// Les routes /api/auth/** elles-mêmes (login, register, mot de passe
+/// oublié) n'utilisent JAMAIS ce client : voir [ApiService.login] et
+/// consorts, qui appellent `http` directement.
+class ApiClient {
+  ApiClient._();
+
+  /// Mutualise les rafraîchissements concurrents : si plusieurs requêtes
+  /// échouent en 401 au même instant (ex. plusieurs appels réseau lancés en
+  /// parallèle par un écran), une seule d'entre elles déclenche l'appel à
+  /// `/auth/refresh` — les autres attendent son résultat au lieu d'en
+  /// déclencher chacune un, ce qui invaliderait (rotation, voir
+  /// RefreshTokenService côté backend) le jeton utilisé par les précédentes.
+  static Future<bool>? _rafraichissementEnCours;
+
+  static Future<http.Response> get(Uri url, {Map<String, String>? headers}) =>
+      _avecRafraichissement(() => http.get(url, headers: _headersAJour(headers)));
+
+  static Future<http.Response> post(Uri url, {Map<String, String>? headers, Object? body}) =>
+      _avecRafraichissement(() => http.post(url, headers: _headersAJour(headers), body: body));
+
+  static Future<http.Response> put(Uri url, {Map<String, String>? headers, Object? body}) =>
+      _avecRafraichissement(() => http.put(url, headers: _headersAJour(headers), body: body));
+
+  static Future<http.Response> patch(Uri url, {Map<String, String>? headers, Object? body}) =>
+      _avecRafraichissement(() => http.patch(url, headers: _headersAJour(headers), body: body));
+
+  /// Recalcule l'en-tête `Authorization` à partir du jeton COURANT à
+  /// chaque exécution effective de la requête (donc aussi lors du rejeu
+  /// après rafraîchissement dans [_avecRafraichissement]).
+  ///
+  /// Correctif : tous les appelants de ce fichier passent explicitement
+  /// `headers: ApiConfig.headers` (plutôt que de laisser le paramètre à
+  /// `null`). Cette carte est évaluée une seule fois, AVANT tout appel
+  /// réseau — donc avant qu'un éventuel rafraîchissement de jeton (déclenché
+  /// par un 401 sur cette même requête) ait pu se produire. Si l'on se
+  /// contentait de renvoyer ce `headers` figé tel quel (`headers ??
+  /// ApiConfig.headers` ne retombe alors jamais sur la branche de droite,
+  /// puisque `headers` n'est jamais `null`), la requête rejouée après
+  /// rafraîchissement renverrait l'ancien access token expiré : le
+  /// rafraîchissement réussirait pour rien, la requête rejouée échouerait
+  /// à nouveau en 401, et [ApiService.onSessionExpiree] finirait par
+  /// déconnecter l'utilisateur malgré une session en réalité valide (bug
+  /// particulièrement visible juste après une reconnexion réseau, quand
+  /// l'access token a expiré pendant la coupure).
+  static Map<String, String> _headersAJour(Map<String, String>? headers) {
+    final resultat = Map<String, String>.from(headers ?? ApiConfig.headers);
+    if (ApiConfig.token != null) {
+      resultat['Authorization'] = 'Bearer ${ApiConfig.token}';
+    } else {
+      resultat.remove('Authorization');
+    }
+    return resultat;
+  }
+
+  static Future<http.Response> _avecRafraichissement(
+    Future<http.Response> Function() requete,
+  ) async {
+    final reponse = await requete();
+
+    // Pas un 401, ou pas de jeton de rafraîchissement disponible (jamais
+    // connecté / déjà déconnecté) : rien à tenter, on renvoie tel quel —
+    // l'appelant lève ApiException via _decodeBody comme d'habitude.
+    if (reponse.statusCode != 401 || ApiConfig.refreshToken == null) {
+      return reponse;
+    }
+
+    final succes = await _rafraichir();
+    if (!succes) {
+      // Rafraîchissement impossible (jeton de rafraîchissement expiré/
+      // invalide, ou compte désactivé entre-temps) : la session a déjà été
+      // effacée par [_rafraichir] et [ApiService.onSessionExpiree] a déjà
+      // été notifié. On renvoie le 401 d'origine à l'appelant.
+      return reponse;
+    }
+
+    // Rejoue la requête d'origine : _headersAJour() relit ApiConfig.token,
+    // désormais à jour, à cette nouvelle exécution de `requete()`.
+    return requete();
+  }
+
+  static Future<bool> _rafraichir() {
+    return _rafraichissementEnCours ??= _rafraichirImpl().whenComplete(() {
+      _rafraichissementEnCours = null;
+    });
+  }
+
+  static Future<bool> _rafraichirImpl() async {
+    final refreshToken = ApiConfig.refreshToken;
+    if (refreshToken == null) return false;
+
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/auth/refresh'),
+        headers: const {'Content-Type': 'application/json'},
+        body: json.encode({'refreshToken': refreshToken}),
+      );
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        // Refus explicite du serveur (401 : jeton expiré/invalide/révoqué,
+        // ou compte désactivé — voir AuthService#rafraichir côté backend) :
+        // la session ne peut plus être renouvelée automatiquement.
+        await _effacerSessionExpiree();
+        return false;
+      }
+
+      final body = json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final nouvelAccessToken = body['accessToken'] as String?;
+      final nouveauRefreshToken = body['refreshToken'] as String?;
+      if (nouvelAccessToken == null || nouveauRefreshToken == null) {
+        await _effacerSessionExpiree();
+        return false;
+      }
+
+      ApiConfig.token = nouvelAccessToken;
+      ApiConfig.refreshToken = nouveauRefreshToken;
+      if (ApiService.utilisateurCourant != null) {
+        await SessionService.enregistrerSession(
+          token: nouvelAccessToken,
+          refreshToken: nouveauRefreshToken,
+          utilisateur: ApiService.utilisateurCourant!,
+        );
+      }
+      return true;
+    } catch (e) {
+      // Coupure réseau pendant le rafraîchissement : PAS une session
+      // expirée, juste un appareil hors ligne. On ne détruit rien — la
+      // session redeviendra utilisable dès le retour du réseau.
+      if (estErreurReseau(e)) return false;
+      await _effacerSessionExpiree();
+      return false;
+    }
+  }
+
+  /// Jeton de rafraîchissement définitivement invalide/expiré (réponse
+  /// explicite du serveur, jamais une coupure réseau) : la session ne peut
+  /// plus être renouvelée automatiquement. Efface tout état local et
+  /// prévient l'UI via [ApiService.onSessionExpiree] pour un retour
+  /// immédiat à l'écran de connexion, quel que soit l'écran actuellement
+  /// affiché — pas seulement au démarrage (voir SplashScreen).
+  static Future<void> _effacerSessionExpiree() async {
+    ApiConfig.token = null;
+    ApiConfig.refreshToken = null;
+    ApiService.utilisateurCourant = null;
+    await SessionService.effacerSession();
+    ApiService.onSessionExpiree?.call();
+  }
+}
+
 /// Client API du backend Spring Boot (`api/backend/`). Remplace l'ancienne
 /// classe `MockData` : chaque ancienne propriété statique en mémoire
 /// (`chantiers`, `taches`, ...) devient une méthode `Future<...>` qui
@@ -79,6 +248,14 @@ dynamic _decodeBody(http.Response response) {
 /// endpoints et du contrat JSON.
 class ApiService {
   ApiService._();
+
+  /// Appelé par [ApiClient] quand une session ne peut plus être renouvelée
+  /// (jeton de rafraîchissement expiré/invalide/révoqué). Renseigné par le
+  /// widget racine de l'application (voir main.dart) pour ramener
+  /// l'utilisateur à l'écran de connexion depuis n'importe quel écran,
+  /// sans que ce fichier n'ait besoin de connaître les écrans de l'UI.
+  static void Function()? onSessionExpiree;
+
 
   // ---------------- Lecture avec repli sur le cache local (§10.1) ----------------
   //
@@ -157,14 +334,28 @@ class ApiService {
   static Utilisateur? utilisateurCourant;
 
   static Future<Utilisateur> login(String email, String motDePasse) async {
+    // Requête d'authentification publique : appel HTTP direct, jamais via
+    // [ApiClient] (qui déclenche un rafraîchissement automatique sur 401 —
+    // logique sans objet ici, et à éviter le temps d'obtenir un premier
+    // jeton).
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/auth/login'),
       headers: ApiConfig.headers,
       body: json.encode({'email': email, 'motDePasse': motDePasse}),
     );
     final body = _decodeBody(response) as Map<String, dynamic>;
-    ApiConfig.token = body['token'] as String?;
+    ApiConfig.token = body['accessToken'] as String?;
+    ApiConfig.refreshToken = body['refreshToken'] as String?;
     utilisateurCourant = Utilisateur.fromJson(body['utilisateur']);
+    // Connexion automatique (voir SplashScreen) : la session n'est
+    // persistée que si les deux jetons ont bien été renvoyés.
+    if (ApiConfig.token != null && ApiConfig.refreshToken != null) {
+      await SessionService.enregistrerSession(
+        token: ApiConfig.token!,
+        refreshToken: ApiConfig.refreshToken!,
+        utilisateur: utilisateurCourant!,
+      );
+    }
     return utilisateurCourant!;
   }
 
@@ -177,6 +368,7 @@ class ApiService {
     required RoleUtilisateur role,
     required String entrepriseId,
   }) async {
+    // Publique, comme login() ci-dessus : appel direct, pas via [ApiClient].
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/auth/register'),
       headers: ApiConfig.headers,
@@ -191,14 +383,84 @@ class ApiService {
       }),
     );
     final body = _decodeBody(response) as Map<String, dynamic>;
-    ApiConfig.token = body['token'] as String?;
+    ApiConfig.token = body['accessToken'] as String?;
+    ApiConfig.refreshToken = body['refreshToken'] as String?;
     utilisateurCourant = Utilisateur.fromJson(body['utilisateur']);
+    if (ApiConfig.token != null && ApiConfig.refreshToken != null) {
+      await SessionService.enregistrerSession(
+        token: ApiConfig.token!,
+        refreshToken: ApiConfig.refreshToken!,
+        utilisateur: utilisateurCourant!,
+      );
+    }
     return utilisateurCourant!;
   }
 
-  static void deconnecter() {
+  /// Écran "Ajouter un utilisateur" (Admin Entreprise / Super Admin) —
+  /// DISTINCT de [register], l'auto-inscription publique.
+  ///
+  /// Appelle `POST /api/utilisateurs`, une route AUTHENTIFIÉE gardée par
+  /// ENTREPRISE_UTILISATEURS_GERER/UTILISATEURS_GERER_GLOBAL côté serveur
+  /// (voir UtilisateurController#creer), qui ne renvoie qu'un profil — pas
+  /// de jeton JWT. Contrairement à [register], cette méthode ne touche
+  /// donc JAMAIS [ApiConfig.token] ni [utilisateurCourant] : la session de
+  /// l'administrateur qui crée le compte reste intacte, ce qui corrige le
+  /// bug où créer un utilisateur déconnectait l'Admin Entreprise pour le
+  /// remplacer par le compte fraîchement créé.
+  ///
+  /// Le mot de passe temporaire n'est pas fourni ici : il est généré et
+  /// haché côté serveur, puis envoyé par e-mail au nouvel utilisateur
+  /// (voir UtilisateurService#creer / EmailService#envoyerCreationCompteUtilisateur).
+  static Future<Utilisateur> creerUtilisateur({
+    required String nom,
+    String prenom = '',
+    required String email,
+    String telephone = '',
+    required RoleUtilisateur role,
+    required String entrepriseId,
+  }) async {
+    final response = await ApiClient.post(
+      Uri.parse('${ApiConfig.baseUrl}/utilisateurs'),
+      headers: ApiConfig.headers,
+      body: json.encode({
+        'nom': nom,
+        'prenom': prenom,
+        'email': email,
+        'telephone': telephone,
+        'role': role.name,
+        'entrepriseId': entrepriseId,
+      }),
+    );
+    final body = _decodeBody(response) as Map<String, dynamic>;
+    return Utilisateur.fromJson(body);
+  }
+
+  /// Déconnexion : révoque le jeton de rafraîchissement côté serveur (pour
+  /// qu'il ne puisse plus être échangé contre de nouveaux access tokens —
+  /// voir AuthController#deconnecter), PUIS efface l'état en mémoire ET la
+  /// session persistée sur l'appareil (jeton + profil chiffrés — voir
+  /// [SessionService]) dans tous les cas, y compris si l'appel serveur
+  /// échoue (pas de réseau, jeton déjà expiré...) : la déconnexion côté
+  /// appareil doit toujours réussir, un prochain démarrage doit toujours
+  /// retomber sur l'écran de connexion.
+  static Future<void> deconnecter() async {
+    final refreshToken = ApiConfig.refreshToken;
+    if (refreshToken != null) {
+      try {
+        await http.post(
+          Uri.parse('${ApiConfig.baseUrl}/auth/logout'),
+          headers: ApiConfig.headers,
+          body: json.encode({'refreshToken': refreshToken}),
+        );
+      } catch (_) {
+        // Best-effort : une déconnexion hors ligne reste une déconnexion
+        // locale valide (voir ci-dessous).
+      }
+    }
     utilisateurCourant = null;
     ApiConfig.token = null;
+    ApiConfig.refreshToken = null;
+    await SessionService.effacerSession();
   }
 
   /// Étape 1 de l'écran « Mot de passe oublié » : demande l'envoi d'un
@@ -207,6 +469,7 @@ class ApiService {
   /// AuthController#motDePasseOublie), donc cette méthode ne renvoie rien
   /// à interpréter : afficher un message de confirmation générique.
   static Future<void> demanderReinitialisationMotDePasse(String email) async {
+    // Publique (voir login()) : appel direct, pas via [ApiClient].
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/auth/mot-de-passe-oublie'),
       headers: ApiConfig.headers,
@@ -221,6 +484,7 @@ class ApiService {
     required String code,
     required String nouveauMotDePasse,
   }) async {
+    // Publique (voir login()) : appel direct, pas via [ApiClient].
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/auth/reinitialiser-mot-de-passe'),
       headers: ApiConfig.headers,
@@ -241,7 +505,7 @@ class ApiService {
   /// elle-même (tout utilisateur consultant SA PROPRE entreprise) ou à la
   /// gestion plateforme (Super Admin) — voir EntrepriseService#obtenirParId.
   static Future<Entreprise> fetchEntrepriseById(String id) async {
-    final response = await http.get(
+    final response = await ApiClient.get(
       Uri.parse('${ApiConfig.baseUrl}/entreprises/$id'),
       headers: ApiConfig.headers,
     );
@@ -272,7 +536,7 @@ class ApiService {
     required String documentJustificatifUrl,
     required String documentJustificatifNom,
   }) async {
-    final response = await http.post(
+    final response = await ApiClient.post(
       Uri.parse('${ApiConfig.baseUrl}/demandes-entreprise'),
       headers: ApiConfig.headers,
       body: json.encode({
@@ -293,7 +557,7 @@ class ApiService {
 
   /// Réservé à l'interface d'administration Super Admin.
   static Future<List<DemandeEntreprise>> fetchDemandesEntrepriseEnAttente() async {
-    final response = await http.get(
+    final response = await ApiClient.get(
       Uri.parse('${ApiConfig.baseUrl}/admin/demandes-entreprise/en-attente'),
       headers: ApiConfig.headers,
     );
@@ -307,7 +571,7 @@ class ApiService {
   /// renvoie donc l'Entreprise nouvellement créée, pas la demande.
   static Future<Entreprise> approuverDemandeEntreprise(
       String demandeId, String superAdminId) async {
-    final response = await http.put(
+    final response = await ApiClient.put(
       Uri.parse(
           '${ApiConfig.baseUrl}/admin/demandes-entreprise/$demandeId/approuver?superAdminId=$superAdminId'),
       headers: ApiConfig.headers,
@@ -318,7 +582,7 @@ class ApiService {
   /// Réservé à l'interface d'administration Super Admin.
   static Future<DemandeEntreprise> rejeterDemandeEntreprise(
       String demandeId, String superAdminId, String motif) async {
-    final response = await http.put(
+    final response = await ApiClient.put(
       Uri.parse(
           '${ApiConfig.baseUrl}/admin/demandes-entreprise/$demandeId/rejeter?superAdminId=$superAdminId'),
       headers: ApiConfig.headers,
@@ -338,7 +602,7 @@ class ApiService {
   /// utilisateurs (Conducteur, Chef de chantier, Ingénieur, Client).
   static Future<List<Utilisateur>> fetchUtilisateurs() => _avecReplisCache(
         cle: 'utilisateurs',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/utilisateurs'),
           headers: ApiConfig.headers,
         ),
@@ -354,7 +618,7 @@ class ApiService {
   /// exposer les actions de gestion de compte (modifier/désactiver).
   static Future<List<Utilisateur>> fetchEquipe() => _avecReplisCache(
         cle: 'equipe',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/utilisateurs/equipe'),
           headers: ApiConfig.headers,
         ),
@@ -363,7 +627,7 @@ class ApiService {
       );
 
   static Future<Utilisateur> fetchUtilisateurById(String id) async {
-    final response = await http.get(
+    final response = await ApiClient.get(
       Uri.parse('${ApiConfig.baseUrl}/utilisateurs/$id'),
       headers: ApiConfig.headers,
     );
@@ -376,7 +640,7 @@ class ApiService {
   /// périmée contrairement à [utilisateurCourant] mis en cache à la
   /// connexion.
   static Future<UtilisateurDetail> fetchUtilisateurDetailById(String id) async {
-    final response = await http.get(
+    final response = await ApiClient.get(
       Uri.parse('${ApiConfig.baseUrl}/utilisateurs/$id'),
       headers: ApiConfig.headers,
     );
@@ -391,7 +655,7 @@ class ApiService {
   static Future<UtilisateurDetail> fetchMonProfil() async {
     final detail = await _avecReplisCache(
       cle: 'mon_profil',
-      requete: () => http.get(
+      requete: () => ApiClient.get(
         Uri.parse('${ApiConfig.baseUrl}/utilisateurs/moi'),
         headers: ApiConfig.headers,
       ),
@@ -410,7 +674,7 @@ class ApiService {
     required String email,
     String telephone = '',
   }) async {
-    final response = await http.put(
+    final response = await ApiClient.put(
       Uri.parse('${ApiConfig.baseUrl}/utilisateurs/moi'),
       headers: ApiConfig.headers,
       body: json.encode({
@@ -429,7 +693,7 @@ class ApiService {
 
   static Future<List<Chantier>> fetchChantiers() => _avecReplisCache(
         cle: 'chantiers',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers'),
           headers: ApiConfig.headers,
         ),
@@ -439,7 +703,7 @@ class ApiService {
 
   static Future<Chantier> fetchChantierById(String id) => _avecReplisCache(
         cle: 'chantier:$id',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$id'),
           headers: ApiConfig.headers,
         ),
@@ -451,7 +715,7 @@ class ApiService {
   /// anciennes méthodes synchrones `courbePlanifiee`/`courbeReelle`.
   static Future<ChantierIndicateurs> fetchIndicateurs(String chantierId) => _avecReplisCache(
         cle: 'indicateurs:$chantierId',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/indicateurs'),
           headers: ApiConfig.headers,
         ),
@@ -480,7 +744,7 @@ class ApiService {
 
   static Future<Chantier> creerChantier(Chantier chantier,
       {List<String>? equipeIds}) async {
-    final response = await http.post(
+    final response = await ApiClient.post(
       Uri.parse('${ApiConfig.baseUrl}/chantiers'),
       headers: ApiConfig.headers,
       body: json.encode(chantier.toRequestJson(equipeIds: equipeIds)),
@@ -493,7 +757,7 @@ class ApiService {
     Chantier chantier, {
     List<String>? equipeIds,
   }) async {
-    final response = await http.put(
+    final response = await ApiClient.put(
       Uri.parse('${ApiConfig.baseUrl}/chantiers/$id'),
       headers: ApiConfig.headers,
       body: json.encode(chantier.toRequestJson(equipeIds: equipeIds)),
@@ -505,7 +769,7 @@ class ApiService {
 
   static Future<List<Tache>> fetchTachesDuChantier(String chantierId) => _avecReplisCache(
         cle: 'taches:$chantierId',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/taches'),
           headers: ApiConfig.headers,
         ),
@@ -514,7 +778,7 @@ class ApiService {
       );
 
   static Future<Tache> creerTache(Tache tache) async {
-    final response = await http.post(
+    final response = await ApiClient.post(
       Uri.parse('${ApiConfig.baseUrl}/taches'),
       headers: ApiConfig.headers,
       body: json.encode(tache.toRequestJson()),
@@ -523,7 +787,7 @@ class ApiService {
   }
 
   static Future<Tache> mettreAJourTache(String id, Tache tache) async {
-    final response = await http.put(
+    final response = await ApiClient.put(
       Uri.parse('${ApiConfig.baseUrl}/taches/$id'),
       headers: ApiConfig.headers,
       body: json.encode(tache.toRequestJson()),
@@ -536,7 +800,7 @@ class ApiService {
   static Future<List<RapportJournalier>> fetchRapportsDuChantier(String chantierId) async {
     final distants = await _avecReplisCache(
       cle: 'rapports:$chantierId',
-      requete: () => http.get(
+      requete: () => ApiClient.get(
         Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/rapports'),
         headers: ApiConfig.headers,
       ),
@@ -557,7 +821,7 @@ class ApiService {
     RapportJournalier rapport, {
     String? idClientSync,
   }) async {
-    final response = await http.post(
+    final response = await ApiClient.post(
       Uri.parse('${ApiConfig.baseUrl}/rapports'),
       headers: ApiConfig.headers,
       body: json.encode(rapport.toRequestJson(idClientSync: idClientSync)),
@@ -567,7 +831,7 @@ class ApiService {
 
   static Future<RapportJournalier> mettreAJourRapport(
       String id, RapportJournalier rapport) async {
-    final response = await http.put(
+    final response = await ApiClient.put(
       Uri.parse('${ApiConfig.baseUrl}/rapports/$id'),
       headers: ApiConfig.headers,
       body: json.encode(rapport.toRequestJson()),
@@ -579,7 +843,7 @@ class ApiService {
     String id,
     StatutValidationRapport statut,
   ) async {
-    final response = await http.patch(
+    final response = await ApiClient.patch(
       Uri.parse('${ApiConfig.baseUrl}/rapports/$id/validation'),
       headers: ApiConfig.headers,
       body: json.encode({'statut': statut.name}),
@@ -592,7 +856,7 @@ class ApiService {
   static Future<List<PhotoChantier>> fetchPhotosDuChantier(String chantierId) async {
     final distants = await _avecReplisCache(
       cle: 'photos:$chantierId',
-      requete: () => http.get(
+      requete: () => ApiClient.get(
         Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/photos'),
         headers: ApiConfig.headers,
       ),
@@ -613,7 +877,7 @@ class ApiService {
     PhotoChantier photo, {
     String? idClientSync,
   }) async {
-    final response = await http.post(
+    final response = await ApiClient.post(
       Uri.parse('${ApiConfig.baseUrl}/photos'),
       headers: ApiConfig.headers,
       body: json.encode(photo.toRequestJson(idClientSync: idClientSync)),
@@ -625,7 +889,7 @@ class ApiService {
 
   static Future<List<Depense>> fetchDepensesDuChantier(String chantierId) => _avecReplisCache(
         cle: 'depenses:$chantierId',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/depenses'),
           headers: ApiConfig.headers,
         ),
@@ -638,7 +902,7 @@ class ApiService {
   static Future<Map<String, double>> fetchRepartitionParCategorie(String chantierId) =>
       _avecReplisCache(
         cle: 'repartition_depenses:$chantierId',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/depenses/repartition'),
           headers: ApiConfig.headers,
         ),
@@ -647,7 +911,7 @@ class ApiService {
       );
 
   static Future<Depense> creerDepense(Depense depense) async {
-    final response = await http.post(
+    final response = await ApiClient.post(
       Uri.parse('${ApiConfig.baseUrl}/depenses'),
       headers: ApiConfig.headers,
       body: json.encode(depense.toRequestJson()),
@@ -659,7 +923,7 @@ class ApiService {
 
   static Future<List<Alerte>> fetchAlertesDuChantier(String chantierId) => _avecReplisCache(
         cle: 'alertes_chantier:$chantierId',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/alertes'),
           headers: ApiConfig.headers,
         ),
@@ -673,7 +937,7 @@ class ApiService {
   }) =>
       _avecReplisCache(
         cle: 'alertes_utilisateur:$utilisateurId:$nonLues',
-        requete: () => http.get(
+        requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/utilisateurs/$utilisateurId/alertes?nonLues=$nonLues'),
           headers: ApiConfig.headers,
         ),
@@ -682,7 +946,7 @@ class ApiService {
       );
 
   static Future<Alerte> marquerAlerteLue(String id) async {
-    final response = await http.patch(
+    final response = await ApiClient.patch(
       Uri.parse('${ApiConfig.baseUrl}/alertes/$id/lue'),
       headers: ApiConfig.headers,
     );

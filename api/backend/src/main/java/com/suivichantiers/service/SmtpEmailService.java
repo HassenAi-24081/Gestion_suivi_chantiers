@@ -110,6 +110,40 @@ public class SmtpEmailService implements EmailService {
                         "Connectez-vous à l'application BuildTrack pour consulter tous les détails de cette tâche.");
     }
 
+    @Override
+    public void envoyerCreationCompteUtilisateur(
+            String email,
+            String nom,
+            String prenom,
+            String roleLabel,
+            java.util.List<String> permissionsLabels,
+            String nomEntreprise,
+            String motDePasseTemporaire
+    ) {
+        StringBuilder permissionsListe = new StringBuilder();
+        for (String p : permissionsLabels) {
+            permissionsListe.append("    • ").append(p).append("\n");
+        }
+        if (permissionsLabels.isEmpty()) {
+            permissionsListe.append("    (aucune permission particulière associée à ce rôle)\n");
+        }
+
+        envoyer(email,
+                "BuildTrack — Votre compte a été créé",
+                "Bonjour " + prenom + " " + nom + ",\n\n" +
+                        "Votre compte BuildTrack vient d'être créé avec succès au sein de l'entreprise « " +
+                        nomEntreprise + " ».\n\n" +
+                        "  Rôle attribué : " + roleLabel + "\n" +
+                        "  Permissions associées à ce rôle :\n" +
+                        permissionsListe +
+                        "\n" +
+                        "Voici vos identifiants de connexion :\n" +
+                        "  E-mail : " + email + "\n" +
+                        "  Mot de passe temporaire : " + motDePasseTemporaire + "\n\n" +
+                        "Connectez-vous dès que possible depuis l'application BuildTrack avec ces identifiants, " +
+                        "puis changez ce mot de passe temporaire depuis votre profil.");
+    }
+
     private void envoyer(String to, String subject, String body) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

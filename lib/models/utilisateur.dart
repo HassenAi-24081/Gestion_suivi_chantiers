@@ -6,7 +6,14 @@
 /// est réservée à l'interface d'administration web dédiée (voir
 /// écran d'ajout d'utilisateur — AddUserScreen exclut volontairement
 /// cette valeur de son sélecteur de rôle).
-enum RoleUtilisateur { superAdmin, adminEntreprise, chefChantier, conducteur, ingenieur, client }
+enum RoleUtilisateur {
+  superAdmin,
+  adminEntreprise,
+  chefChantier,
+  conducteur,
+  ingenieur,
+  client
+}
 
 extension RoleUtilisateurX on RoleUtilisateur {
   String get label {
@@ -75,6 +82,24 @@ class Utilisateur {
       dateCreation: DateTime.parse(json['dateCreation'] as String),
     );
   }
+
+  /// Sérialisation complète (contrairement à [toRequestJson], qui omet
+  /// `id`/`dateCreation`/`chantiersAssignes`/`initiales` non modifiables par
+  /// une requête) — utilisée pour persister la session courante en local
+  /// (voir [SessionService]) puis la restaurer via [Utilisateur.fromJson].
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nom': nom,
+        'prenom': prenom,
+        'role': role.name,
+        'entrepriseId': entrepriseId,
+        'chantiersAssignes': chantiersAssignes,
+        'initiales': initiales,
+        'email': email,
+        'telephone': telephone,
+        'actif': actif,
+        'dateCreation': dateCreation.toIso8601String(),
+      };
 
   Map<String, dynamic> toRequestJson() => {
         'nom': nom,

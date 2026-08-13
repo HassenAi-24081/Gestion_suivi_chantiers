@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fond de l'icône adaptative (§ mipmap-anydpi-v26/ic_launcher.xml) —
+         même bleu marine que l'arrière-plan de SplashScreen (AppColors.navy). -->
+    <color name="ic_launcher_background">#0C1526</color>
+</resources>

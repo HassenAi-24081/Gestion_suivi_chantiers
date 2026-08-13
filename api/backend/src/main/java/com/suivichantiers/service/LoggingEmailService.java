@@ -63,4 +63,19 @@ public class LoggingEmailService implements EmailService {
                 prenomDestinataire, titreTache, nomChantier, dateDebutFormatee, dateFinFormatee,
                 prioriteLabel, statutLabel, email, AUCUN_ENVOI);
     }
+
+    @Override
+    public void envoyerCreationCompteUtilisateur(
+            String email,
+            String nom,
+            String prenom,
+            String roleLabel,
+            java.util.List<String> permissionsLabels,
+            String nomEntreprise,
+            String motDePasseTemporaire
+    ) {
+        log.info(
+                "[Compte créé] {} {} <{}> — entreprise « {} », rôle {}, permissions {}, mot de passe temporaire = {}. {}",
+                prenom, nom, email, nomEntreprise, roleLabel, permissionsLabels, motDePasseTemporaire, AUCUN_ENVOI);
+    }
 }

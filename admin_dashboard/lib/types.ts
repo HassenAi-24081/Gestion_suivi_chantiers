@@ -126,7 +126,8 @@ export interface Utilisateur {
 
 export interface AuthResponse {
   utilisateur: Utilisateur;
-  token: string;
+  accessToken: string;
+  refreshToken: string;
 }
 
 export interface ApiErrorBody {

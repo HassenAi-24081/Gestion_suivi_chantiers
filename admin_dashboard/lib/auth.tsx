@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
     }
 
-    const newSession: Session = { token: response.token, utilisateur: response.utilisateur };
+    const newSession: Session = { token: response.accessToken, utilisateur: response.utilisateur };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(newSession));
     setSession(newSession);
   };

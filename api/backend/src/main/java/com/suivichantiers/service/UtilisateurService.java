@@ -5,6 +5,7 @@ import com.suivichantiers.dto.TacheResumeDto;
 import com.suivichantiers.dto.UtilisateurDetailDto;
 import com.suivichantiers.dto.UtilisateurDto;
 import com.suivichantiers.dto.UtilisateurRequest;
+import com.suivichantiers.exception.AuthException;
 import com.suivichantiers.exception.BadRequestException;
 import com.suivichantiers.exception.ResourceNotFoundException;
 import com.suivichantiers.mapper.DtoMapper;
@@ -23,9 +24,11 @@ import com.suivichantiers.security.AuthenticatedUser;
 import com.suivichantiers.security.EntrepriseGuard;
 import com.suivichantiers.util.EnumMapper;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.util.List;
 
 /**
@@ -49,17 +52,29 @@ public class UtilisateurService {
     private final EntrepriseRepository entrepriseRepository;
     private final TacheRepository tacheRepository;
     private final EntrepriseGuard entrepriseGuard;
+    private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
+
+    /** Longueur du mot de passe temporaire généré à la création d'un compte (même politique que DemandeEntrepriseService). */
+    private static final int LONGUEUR_MOT_DE_PASSE = 14;
+    private static final String CARACTERES_MOT_DE_PASSE =
+            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     public UtilisateurService(UtilisateurRepository utilisateurRepository,
                                RoleRepository roleRepository,
                                EntrepriseRepository entrepriseRepository,
                                TacheRepository tacheRepository,
-                               EntrepriseGuard entrepriseGuard) {
+                               EntrepriseGuard entrepriseGuard,
+                               PasswordEncoder passwordEncoder,
+                               EmailService emailService) {
         this.utilisateurRepository = utilisateurRepository;
         this.roleRepository = roleRepository;
         this.entrepriseRepository = entrepriseRepository;
         this.tacheRepository = tacheRepository;
         this.entrepriseGuard = entrepriseGuard;
+        this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
     }
 
     /**
@@ -136,6 +151,113 @@ public class UtilisateurService {
                     "Seul l'Admin Entreprise peut consulter la fiche d'un autre utilisateur.");
         }
         entrepriseGuard.verifierUtilisateurCible(cible, demandeur);
+    }
+
+    /**
+     * Création d'un utilisateur par un Admin Entreprise (ou un Super
+     * Admin) depuis l'écran "Ajouter un utilisateur" — DISTINCT de
+     * {@link com.suivichantiers.service.AuthService#inscrire}, la route
+     * d'auto-inscription publique :
+     * <ul>
+     *   <li>Route authentifiée, protégée par
+     *   ENTREPRISE_UTILISATEURS_GERER/UTILISATEURS_GERER_GLOBAL (voir
+     *   UtilisateurController#creer) — jamais accessible anonymement.</li>
+     *   <li>Ne renvoie aucun jeton JWT et ne touche donc jamais à la
+     *   session de l'appelant : contrairement à AuthService#inscrire (qui
+     *   émet un token pour le compte fraîchement créé, utile pour l'auto-
+     *   inscription), cette méthode retourne simplement le profil créé.
+     *   C'est ce qui corrige le bug où créer un utilisateur déconnectait
+     *   l'Admin Entreprise de son propre compte pour le remplacer par
+     *   celui du nouvel utilisateur.</li>
+     *   <li>Le mot de passe n'est PAS fourni par l'appelant : il est
+     *   généré aléatoirement côté serveur (voir genererMotDePasseTemporaire),
+     *   haché avec bcrypt avant d'être persisté, et n'existe en clair que
+     *   le temps de cet appel pour être transmis par e-mail — jamais
+     *   loggé, jamais renvoyé dans la réponse HTTP.</li>
+     *   <li>Isolation multi-entreprise : un Admin Entreprise ne peut créer
+     *   des utilisateurs que dans SA PROPRE entreprise (EntrepriseGuard
+     *   rejette toute tentative de cibler une autre entreprise, y compris
+     *   en falsifiant entrepriseId) ; seul le Super Admin peut cibler une
+     *   entreprise arbitraire.</li>
+     * </ul>
+     */
+    @Transactional
+    public UtilisateurDto creer(UtilisateurRequest request, AuthenticatedUser demandeur) {
+        RoleType role = EnumMapper.roleFromDart(request.role());
+
+        if (role == RoleType.SUPER_ADMIN) {
+            throw new AuthException(
+                    "Le rôle Super Admin ne peut pas être créé depuis cet écran ; " +
+                            "utilisez l'interface d'administration web dédiée.");
+        }
+        if (role == RoleType.ADMIN_ENTREPRISE) {
+            // Même règle que AuthService#inscrire : ce rôle n'est attribué
+            // qu'automatiquement à la validation d'une demande de création
+            // d'entreprise, jamais depuis cet écran de gestion d'équipe.
+            throw new AuthException(
+                    "Le rôle Admin Entreprise est attribué automatiquement lors de la validation " +
+                            "d'une demande de création d'entreprise, pas depuis cet écran.");
+        }
+        if (utilisateurRepository.existsByEmail(request.email())) {
+            throw new BadRequestException("Un compte existe déjà avec cet email");
+        }
+
+        // L'entreprise ciblée : celle de l'appelant par défaut (ou
+        // explicitement fournie, mais alors vérifiée contre l'entreprise
+        // de l'appelant — sauf Super Admin, qui peut cibler n'importe
+        // laquelle). Ne JAMAIS faire confiance à entrepriseId sans cette
+        // vérification : voir EntrepriseGuard#verifierEntreprise.
+        Long entrepriseId;
+        if (request.entrepriseId() != null && !request.entrepriseId().isBlank()) {
+            entrepriseId = Long.valueOf(request.entrepriseId());
+        } else if (!entrepriseGuard.estSuperAdmin(demandeur)) {
+            entrepriseId = demandeur.getEntrepriseId();
+        } else {
+            throw new BadRequestException("entrepriseId est obligatoire");
+        }
+        entrepriseGuard.verifierEntreprise(entrepriseId, demandeur);
+        Entreprise entreprise = entrepriseRepository.findById(entrepriseId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Entreprise", entrepriseId));
+
+        String motDePasseTemporaire = genererMotDePasseTemporaire();
+
+        Utilisateur u = new Utilisateur();
+        u.setNom(request.nom());
+        u.setPrenom(request.prenom());
+        u.setEmail(request.email());
+        u.setTelephone(request.telephone());
+        u.setMotDePasse(passwordEncoder.encode(motDePasseTemporaire));
+        Role roleEntite = trouverOuCreerRole(role);
+        u.setRole(roleEntite);
+        u.setEntreprise(entreprise);
+        u.setActif(true);
+
+        Utilisateur enregistre = utilisateurRepository.save(u);
+
+        // L'e-mail n'est envoyé qu'une fois la création effectivement
+        // persistée avec succès (save() ci-dessus a réussi et n'a levé
+        // aucune exception) — jamais avant. Les permissions listées sont
+        // lues directement sur le rôle enregistré, pour garantir qu'elles
+        // correspondent exactement à ce que ce compte peut faire.
+        emailService.envoyerCreationCompteUtilisateur(
+                enregistre.getEmail(),
+                enregistre.getNom(),
+                enregistre.getPrenom(),
+                EnumMapper.roleLabelFr(role),
+                roleEntite.getPermissions().stream().map(EnumMapper::permissionLabelFr).sorted().toList(),
+                entreprise.getNom(),
+                motDePasseTemporaire
+        );
+
+        return DtoMapper.toDto(enregistre);
+    }
+
+    private String genererMotDePasseTemporaire() {
+        StringBuilder sb = new StringBuilder(LONGUEUR_MOT_DE_PASSE);
+        for (int i = 0; i < LONGUEUR_MOT_DE_PASSE; i++) {
+            sb.append(CARACTERES_MOT_DE_PASSE.charAt(RANDOM.nextInt(CARACTERES_MOT_DE_PASSE.length())));
+        }
+        return sb.toString();
     }
 
     @Transactional

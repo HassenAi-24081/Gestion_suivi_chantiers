@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:suivi_chantiers/models/utilisateur.dart';
 import '../data/mock_data.dart';
 import '../models/entreprise.dart';
 import '../models/tache.dart';

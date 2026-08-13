@@ -198,4 +198,44 @@ public final class EnumMapper {
 
     /** Indicateur de santé chantier — miroir de l'enum Dart `Indicateur` (theme/app_theme.dart). */
     public enum Indicateur { OK, VIGILANCE, CRITIQUE }
+
+    // ---- Libellés français (utilisés côté serveur pour les e-mails, ex.
+    // EmailService#envoyerCreationCompteUtilisateur — le mobile a son
+    // propre miroir dans lib/models/utilisateur.dart / permissions.dart) ----
+    public static String roleLabelFr(RoleType role) {
+        if (role == null) return "";
+        return switch (role) {
+            case SUPER_ADMIN -> "Super Admin";
+            case ADMIN_ENTREPRISE -> "Admin Entreprise";
+            case CHEF_CHANTIER -> "Chef de chantier";
+            case CONDUCTEUR -> "Conducteur de travaux";
+            case INGENIEUR -> "Ingénieur";
+            case CLIENT -> "Client";
+        };
+    }
+
+    public static String permissionLabelFr(Permission permission) {
+        if (permission == null) return "";
+        return switch (permission) {
+            case PLATEFORME_GERER -> "Gérer la plateforme";
+            case ENTREPRISES_GERER -> "Gérer les entreprises";
+            case ENTREPRISES_VALIDER -> "Valider les demandes d'entreprise";
+            case UTILISATEURS_GERER_GLOBAL -> "Gérer tous les utilisateurs (toutes entreprises)";
+            case ENTREPRISE_UTILISATEURS_GERER -> "Gérer les utilisateurs de l'entreprise";
+            case ENTREPRISE_PROJETS_GERER -> "Gérer les projets de l'entreprise";
+            case CHANTIERS_CONSULTER -> "Consulter les chantiers";
+            case CHANTIERS_GERER -> "Créer et modifier les chantiers";
+            case TACHES_CONSULTER -> "Consulter le planning (tâches)";
+            case TACHES_GERER -> "Créer et modifier les tâches";
+            case RAPPORTS_CONSULTER -> "Consulter les rapports journaliers";
+            case RAPPORTS_CREER -> "Créer des rapports journaliers";
+            case RAPPORTS_VALIDER -> "Valider les rapports journaliers";
+            case DEPENSES_CREER -> "Enregistrer des dépenses";
+            case DEPENSES_VALIDER -> "Valider les dépenses";
+            case PHOTOS_GERER -> "Ajouter et gérer les photos";
+            case ALERTES_CONSULTER -> "Consulter les alertes";
+            case EQUIPE_CONSULTER -> "Consulter l'annuaire de l'équipe";
+        };
+    }
+
 }

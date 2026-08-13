@@ -68,4 +68,25 @@ public interface EmailService {
             String prioriteLabel,
             String statutLabel
     );
+
+    /**
+     * Création d'un compte par un Admin Entreprise (ou un Super Admin)
+     * depuis l'écran "Ajouter un utilisateur" — voir
+     * UtilisateurService#creer, où le compte existe déjà en base (avec
+     * son mot de passe temporaire haché) avant cet appel. {@code
+     * permissionsLabels} reflète exactement les permissions du rôle
+     * attribué (lues sur l'entité Role au moment de l'appel, jamais
+     * recopiées/hardcodées), pour qu'il n'y ait aucun écart possible
+     * entre ce que l'e-mail annonce et ce que le compte peut réellement
+     * faire.
+     */
+    void envoyerCreationCompteUtilisateur(
+            String email,
+            String nom,
+            String prenom,
+            String roleLabel,
+            java.util.List<String> permissionsLabels,
+            String nomEntreprise,
+            String motDePasseTemporaire
+    );
 }

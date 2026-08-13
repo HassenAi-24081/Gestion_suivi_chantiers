@@ -3,15 +3,19 @@ import '../../data/mock_data.dart';
 import '../../models/utilisateur.dart';
 import '../../theme/app_theme.dart';
 
-/// Écran "Ajouter un utilisateur" — anciennement l'écran d'auto-inscription
-/// (RegisterScreen). Déplacé et adapté pour être utilisé par un
-/// administrateur (Admin Entreprise / Conducteur) depuis UtilisateursScreen,
-/// plutôt que par la personne qui crée elle-même son compte.
+/// Écran "Ajouter un utilisateur" — création d'un membre d'équipe par un
+/// Admin Entreprise (ou un Super Admin) via ApiService.creerUtilisateur,
+/// une route authentifiée et permission-gated côté serveur (voir
+/// UtilisateurController#creer), DISTINCTE de l'auto-inscription publique
+/// (ApiService.register / AuthController#inscrire).
 ///
-/// Les champs et la logique de création restent ceux de l'inscription
-/// d'origine ; seuls l'intitulé, le texte d'introduction, le libellé du
-/// bouton et l'ID entreprise (pré-rempli avec celle de l'administrateur
-/// connecté) ont été adaptés à ce nouvel usage.
+/// Le mot de passe n'est pas saisi ici : il est généré aléatoirement côté
+/// serveur, haché avant d'être stocké, et envoyé par e-mail au nouvel
+/// utilisateur avec ses identifiants de connexion — voir
+/// UtilisateurService#creer / EmailService#envoyerCreationCompteUtilisateur.
+/// Cela garantit aussi que créer un utilisateur ne modifie jamais la
+/// session de l'administrateur connecté (pas de jeton renvoyé par cette
+/// route, contrairement à /auth/register).
 class AddUserScreen extends StatefulWidget {
   const AddUserScreen({super.key});
 
@@ -24,25 +28,28 @@ class _AddUserScreenState extends State<AddUserScreen> {
   final _nomController = TextEditingController();
   final _emailController = TextEditingController();
   final _telephoneController = TextEditingController();
-  final _motDePasseController = TextEditingController();
-  final _confirmationController = TextEditingController();
   late final TextEditingController _entrepriseIdController;
   RoleUtilisateur _role = RoleUtilisateur.chefChantier;
   bool _chargement = false;
 
-  /// Le Super Admin ne peut pas être créé depuis l'app mobile : sa création
-  /// est réservée à l'interface d'administration web dédiée. On l'exclut
-  /// donc explicitement des choix proposés ici, même si l'énumération
-  /// RoleUtilisateur le contient (pour la désérialisation côté API).
+  /// Rôles pouvant être créés depuis cet écran : le Super Admin (réservé à
+  /// l'interface d'administration web) et l'Admin Entreprise (attribué
+  /// uniquement à la validation d'une demande de création d'entreprise —
+  /// voir DemandeEntrepriseService) sont tous deux refusés par le serveur
+  /// (UtilisateurService#creer) ; on les exclut donc aussi ici pour ne
+  /// jamais proposer un choix qui échouera systématiquement.
   static final List<RoleUtilisateur> _rolesDisponibles = RoleUtilisateur.values
-      .where((r) => r != RoleUtilisateur.superAdmin)
+      .where((r) => r != RoleUtilisateur.superAdmin && r != RoleUtilisateur.adminEntreprise)
       .toList();
 
   @override
   void initState() {
     super.initState();
     // Pré-remplit avec l'entreprise de l'administrateur connecté : le
-    // nouvel utilisateur est créé au sein de la même entreprise.
+    // nouvel utilisateur est créé au sein de la même entreprise. Un Admin
+    // Entreprise ne peut de toute façon pas cibler une autre entreprise
+    // (vérifié côté serveur, voir UtilisateurService#creer) ; seul le
+    // Super Admin le pourrait en modifiant ce champ.
     _entrepriseIdController = TextEditingController(
       text: ApiService.utilisateurCourant?.entrepriseId ?? '',
     );
@@ -53,8 +60,6 @@ class _AddUserScreenState extends State<AddUserScreen> {
     _nomController.dispose();
     _emailController.dispose();
     _telephoneController.dispose();
-    _motDePasseController.dispose();
-    _confirmationController.dispose();
     _entrepriseIdController.dispose();
     super.dispose();
   }
@@ -63,18 +68,18 @@ class _AddUserScreenState extends State<AddUserScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _chargement = true);
     try {
-      await ApiService.register(
+      await ApiService.creerUtilisateur(
         nom: _nomController.text.trim(),
         email: _emailController.text.trim(),
         telephone: _telephoneController.text.trim(),
-        motDePasse: _motDePasseController.text,
         role: _role,
         entrepriseId: _entrepriseIdController.text.trim(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Utilisateur créé avec succès.'),
+          content: Text(
+              'Utilisateur créé avec succès. Ses identifiants de connexion lui ont été envoyés par e-mail.'),
           backgroundColor: AppColors.statusOk,
         ),
       );
@@ -111,7 +116,9 @@ class _AddUserScreenState extends State<AddUserScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Renseignez les informations du nouveau membre de votre entreprise.',
+                'Renseignez les informations du nouveau membre de votre entreprise. '
+                'Un mot de passe temporaire sera généré automatiquement et envoyé '
+                'par e-mail avec ses identifiants de connexion.',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 24),
@@ -167,42 +174,23 @@ class _AddUserScreenState extends State<AddUserScreen> {
               TextFormField(
                 controller: _entrepriseIdController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.apartment_outlined, size: 20),
-                  helperText: "Pré-rempli avec votre entreprise",
+                // Un Admin Entreprise ne peut créer des utilisateurs que
+                // dans sa propre entreprise (vérifié côté serveur, voir
+                // UtilisateurService#creer) : le champ est donc verrouillé
+                // pour ce rôle plutôt que de laisser une modification qui
+                // échouera systématiquement avec un 403. Seul le Super
+                // Admin (qui peut cibler n'importe quelle entreprise) peut
+                // le modifier.
+                enabled: ApiService.utilisateurCourant?.role == RoleUtilisateur.superAdmin,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.apartment_outlined, size: 20),
+                  helperText: ApiService.utilisateurCourant?.role == RoleUtilisateur.superAdmin
+                      ? null
+                      : "Votre entreprise — ce champ ne peut pas être modifié",
                 ),
                 validator: (v) => (v == null || v.trim().isEmpty)
                     ? "Veuillez saisir l'ID de l'entreprise"
                     : null,
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Mot de passe temporaire'),
-              TextFormField(
-                controller: _motDePasseController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 20)),
-                validator: (v) {
-                  if (v == null || v.isEmpty) {
-                    return 'Veuillez saisir un mot de passe';
-                  }
-                  if (v.length < 6) return 'Au moins 6 caractères';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Confirmer le mot de passe'),
-              TextFormField(
-                controller: _confirmationController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 20)),
-                validator: (v) {
-                  if (v != _motDePasseController.text) {
-                    return 'Les mots de passe ne correspondent pas';
-                  }
-                  return null;
-                },
               ),
               const SizedBox(height: 28),
               SizedBox(
