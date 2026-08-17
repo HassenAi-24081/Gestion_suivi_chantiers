@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../data/mock_data.dart';
+import '../l10n/app_localizations.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_progress_bar.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/s_curve_chart.dart';
 import 'chantier_detail_screen.dart';
@@ -45,7 +48,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Impossible de charger le dashboard.';
+        _erreur = e is ApiException ? e.message : AppLocalizations.of(context).loadDashboardError;
         _chargement = false;
       });
     }
@@ -65,6 +68,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     if (_chargement) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -75,77 +79,110 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.textSecondary),
+              Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.mutedForeground),
               const SizedBox(height: 12),
-              Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+              Text(_erreur!, textAlign: TextAlign.center, style: AppTheme.sans(color: AppColors.mutedForeground)),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
+              ElevatedButton(onPressed: _charger, child: Text(t.retry)),
             ],
           ),
         ),
       );
     }
     if (_chantiers.isEmpty) {
-      return const Center(
-        child: Text('Aucun chantier pour le moment.', style: TextStyle(color: AppColors.textSecondary)),
+      return Center(
+        child: Text(t.noSiteYet, style: AppTheme.sans(color: AppColors.mutedForeground)),
       );
     }
 
-    final fmt = NumberFormat.compactCurrency(locale: 'fr_FR', symbol: 'MRU');
+    final langCode = Localizations.localeOf(context).languageCode;
+    final fmt = NumberFormat.compactCurrency(
+        locale: langCode == 'ar' ? 'ar' : (langCode == 'en' ? 'en_US' : 'fr_FR'), symbol: 'MRU');
     final avancementMoyen =
         _chantiers.map((c) => _indicateurs[c.id]?.avancementReel ?? 0).reduce((a, b) => a + b) / _chantiers.length;
     final budgetPrevuTotal = _chantiers.map((c) => c.budget).reduce((a, b) => a + b);
     final budgetRealiseTotal =
         _chantiers.map((c) => _indicateurs[c.id]?.budgetRealise ?? 0).reduce((a, b) => a + b);
-    final alertesActives =
-        _chantiers.where((c) => (_indicateurs[c.id]?.indicateurSante ?? Indicateur.ok) != Indicateur.ok).length;
+    final chantiersOk = _chantiers.where((c) => (_indicateurs[c.id]?.indicateurSante ?? Indicateur.ok) == Indicateur.ok).length;
+    final alertesActives = _chantiers.length - chantiersOk;
     final courbePlanifiee = _courbeMoyenne(_chantiers.map((c) => _indicateurs[c.id]?.courbePlanifiee ?? const []).toList());
     final courbeReelle = _courbeMoyenne(_chantiers.map((c) => _indicateurs[c.id]?.courbeReelle ?? const []).toList());
 
     return RefreshIndicator(
       onRefresh: _charger,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _kpiCard(
-                  'Avancement global',
-                  '${avancementMoyen.toStringAsFixed(0)}%',
-                  Icons.trending_up_rounded,
-                  AppColors.orange,
+          // Carte dégradée « vue d'ensemble » — porte l'avancement moyen
+          // pondéré et 3 indicateurs clés en un coup d'œil.
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(gradient: AppColors.brandGradient, borderRadius: BorderRadius.circular(AppRadius.xxxl)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.multiSiteView.toUpperCase(),
+                            style: AppTheme.sans(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.7), letterSpacing: 1.2),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${avancementMoyen.toStringAsFixed(0)}%',
+                            style: AppTheme.display(fontSize: 34, fontWeight: FontWeight.w800, color: Colors.white, height: 1.0),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            t.globalProgressLabel,
+                            style: AppTheme.sans(fontSize: 13, color: Colors.white.withValues(alpha: 0.85)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ProgressRing(
+                      value: avancementMoyen.round(),
+                      child: Text('${avancementMoyen.toStringAsFixed(0)}%',
+                          style: AppTheme.display(fontSize: 14, color: Colors.white)),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _kpiCard(
-                  'Budget consommé',
-                  fmt.format(budgetRealiseTotal),
-                  Icons.account_balance_wallet_outlined,
-                  AppColors.navy,
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    _StatChip(label: t.activeSitesLabel, value: '${_chantiers.length}'),
+                    const SizedBox(width: 8),
+                    _StatChip(label: t.activeAlertsLabel, value: '$alertesActives'),
+                    const SizedBox(width: 8),
+                    _StatChip(label: t.budgetConsumedLabel, value: fmt.format(budgetRealiseTotal)),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
           Row(
             children: [
               Expanded(
                 child: _kpiCard(
-                  'Chantiers actifs',
+                  t.activeSitesLabel,
                   '${_chantiers.length}',
-                  Icons.apartment_outlined,
-                  AppColors.navy,
+                  LucideIcons.building2,
+                  AppColors.brand,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _kpiCard(
-                  'Alertes actives',
+                  t.activeAlertsLabel,
                   '$alertesActives',
-                  Icons.notifications_active_outlined,
-                  AppColors.statusDanger,
+                  LucideIcons.bell,
+                  AppColors.destructive,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const AlertesScreen()),
                   ),
@@ -155,37 +192,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 20),
           if (courbePlanifiee.isNotEmpty && courbeReelle.isNotEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Avancement global — planifié vs réel', style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        _legendDot(AppColors.textSecondary, 'Planifié', dashed: true),
-                        const SizedBox(width: 16),
-                        _legendDot(AppColors.orange, 'Réel'),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    SCurveChart(
-                      planifie: courbePlanifiee,
-                      reel: courbeReelle,
-                    ),
-                  ],
-                ),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t.globalProgressPlannedVsReal, style: AppTheme.display(fontSize: 15)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _legendDot(AppColors.mutedForeground, t.plannedLabel),
+                      const SizedBox(width: 16),
+                      _legendDot(AppColors.brand, t.realLabel),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SCurveChart(
+                    planifie: courbePlanifiee,
+                    reel: courbeReelle,
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Vue multi-chantiers', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              Text('Budget prévu total : ${fmt.format(budgetPrevuTotal)}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(t.multiSiteView, style: AppTheme.display(fontSize: 17)),
+              Text(t.totalPlannedBudget(fmt.format(budgetPrevuTotal)),
+                  style: AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground)),
             ],
           ),
           const SizedBox(height: 12),
@@ -193,10 +233,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
             final indicateurs = _indicateurs[c.id];
             final avancementReel = indicateurs?.avancementReel ?? 0;
             final avancementTheorique = indicateurs?.avancementTheorique ?? 0;
-            return Card(
+            return Container(
               margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: AppColors.border),
+              ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.xl),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => ChantierDetailScreen(chantierId: c.id)),
                 ),
@@ -210,16 +255,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(c.nom, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                            Text(c.nom, style: AppTheme.sans(fontWeight: FontWeight.w600, fontSize: 13.5)),
                             const SizedBox(height: 4),
                             Text(
-                              '${avancementReel.toStringAsFixed(0)}% réel · ${avancementTheorique.toStringAsFixed(0)}% théorique',
-                              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                              t.realVsTheoreticalProgress(
+                                  avancementReel.toStringAsFixed(0), avancementTheorique.toStringAsFixed(0)),
+                              style: AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+                      Icon(LucideIcons.chevronRight, size: 18, color: AppColors.mutedForeground),
                     ],
                   ),
                 ),
@@ -232,9 +278,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _kpiCard(String label, String value, IconData icon, Color color, {VoidCallback? onTap}) {
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.border),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -244,15 +295,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Icon(icon, color: color, size: 20),
+                  Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                    child: Icon(icon, color: color, size: 17),
+                  ),
                   if (onTap != null)
-                    const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.textSecondary),
+                    Icon(LucideIcons.chevronRight, size: 16, color: AppColors.mutedForeground),
                 ],
               ),
               const SizedBox(height: 10),
-              Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(value, style: AppTheme.display(fontSize: 19)),
               const SizedBox(height: 2),
-              Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+              Text(label, style: AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground)),
             ],
           ),
         ),
@@ -260,13 +317,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _legendDot(Color color, String label, {bool dashed = false}) {
+  Widget _legendDot(Color color, String label) {
     return Row(
       children: [
-        Container(width: 14, height: 2, color: color),
+        Container(width: 14, height: 2, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1))),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+        Text(label, style: AppTheme.sans(fontSize: 11, color: AppColors.mutedForeground)),
       ],
+    );
+  }
+}
+
+class _StatChip extends StatelessWidget {
+  final String label;
+  final String value;
+  const _StatChip({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(AppRadius.xl)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.display(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white, height: 1.0)),
+            const SizedBox(height: 4),
+            Text(label,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.sans(fontSize: 10.5, color: Colors.white.withValues(alpha: 0.75))),
+          ],
+        ),
+      ),
     );
   }
 }

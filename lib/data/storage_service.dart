@@ -15,7 +15,7 @@ class DocumentTeleverse {
 }
 
 /// Sélection et téléversement du document justificatif d'une entreprise
-/// vers Firebase Storage — même convention que les photos de chantier
+/// vers Firebase Storage — même convention que les documents de chantier
 /// (voir PhotoChantier#url) : seule l'URL est ensuite envoyée au backend
 /// (Entreprise#documentJustificatifUrl), le fichier lui-même ne transite
 /// jamais par l'API Spring Boot.
@@ -45,12 +45,16 @@ class StorageService {
   /// physique sur Supabase est assainie ici.
   static String _cleObjetSure(String nomOriginal) {
     final pointIndex = nomOriginal.lastIndexOf('.');
-    final extensionBrute = pointIndex >= 0 ? nomOriginal.substring(pointIndex + 1) : '';
-    final extension = extensionBrute.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toLowerCase();
-    final base = pointIndex >= 0 ? nomOriginal.substring(0, pointIndex) : nomOriginal;
+    final extensionBrute =
+        pointIndex >= 0 ? nomOriginal.substring(pointIndex + 1) : '';
+    final extension =
+        extensionBrute.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toLowerCase();
+    final base =
+        pointIndex >= 0 ? nomOriginal.substring(0, pointIndex) : nomOriginal;
 
     final baseSure = base
-        .replaceAll(RegExp(r'[^\x00-\x7F]'), '') // retire tout caractère non-ASCII (arabe, accents...)
+        .replaceAll(RegExp(r'[^\x00-\x7F]'),
+            '') // retire tout caractère non-ASCII (arabe, accents...)
         .replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_')
         .replaceAll(RegExp(r'_{2,}'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
@@ -124,13 +128,13 @@ class StorageService {
     final Uint8List octets = await fichier.readAsBytes();
     final ref = 'chantiers/$chantierId/${_cleObjetSure(fichier.name)}';
 
-    await supabase.storage.from('photos').uploadBinary(
+    await supabase.storage.from('documents').uploadBinary(
           ref,
           octets,
           fileOptions: const FileOptions(cacheControl: '3600', upsert: false),
         );
 
-    return supabase.storage.from('photos').getPublicUrl(ref);
+    return supabase.storage.from('documents').getPublicUrl(ref);
   }
 
   /// Variante de [televerserPhotoChantier] à partir d'un chemin de fichier
@@ -145,14 +149,15 @@ class StorageService {
   }) async {
     final fichier = File(chemin);
     final Uint8List octets = await fichier.readAsBytes();
-    final ref = 'chantiers/$chantierId/${_cleObjetSure(chemin.split(Platform.pathSeparator).last)}';
+    final ref =
+        'chantiers/$chantierId/${_cleObjetSure(chemin.split(Platform.pathSeparator).last)}';
 
-    await supabase.storage.from('photos').uploadBinary(
+    await supabase.storage.from('documents').uploadBinary(
           ref,
           octets,
           fileOptions: const FileOptions(cacheControl: '3600', upsert: false),
         );
 
-    return supabase.storage.from('photos').getPublicUrl(ref);
+    return supabase.storage.from('documents').getPublicUrl(ref);
   }
 }

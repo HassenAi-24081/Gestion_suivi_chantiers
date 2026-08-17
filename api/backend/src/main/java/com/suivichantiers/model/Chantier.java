@@ -73,6 +73,21 @@ public class Chantier {
     @Column(nullable = false)
     private ChantierStatut statut = ChantierStatut.PLANIFIE;
 
+    /**
+     * Conducteur de travaux responsable du chantier — obligatoire à la
+     * création (voir ChantierRequest#conducteurId / ChantierService).
+     * Distinct de {@link #equipe} : un chantier a exactement UN conducteur
+     * de travaux, qui porte la responsabilité de suivi, alors que
+     * l'équipe peut compter plusieurs membres de rôles variés. C'est ce
+     * champ qui détermine les chantiers visibles par un utilisateur de
+     * rôle CONDUCTEUR (voir ChantierService#listerTous /
+     * EntrepriseGuard#verifierAccesConducteur) : il ne doit voir que les
+     * chantiers qui lui sont attribués.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "conducteur_id", nullable = false)
+    private Utilisateur conducteur;
+
     /** Seuil de dépassement budgétaire, fraction du budget (0.80 = 80%) — §12.3. */
     @Column(name = "seuil_alerte_budget", nullable = false)
     private Double seuilAlerteBudget = 0.80;

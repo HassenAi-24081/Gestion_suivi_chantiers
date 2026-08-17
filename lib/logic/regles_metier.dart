@@ -27,4 +27,19 @@ class ReglesMetier {
     final theorique = avancementTheoriqueTache(t, maintenant: maintenant);
     return (theorique - t.avancement) > chantier.toleranceRetard;
   }
+
+  /// §12.4 — Une tâche ne peut ni commencer avant le début du chantier
+  /// parent, ni se terminer après sa fin : ses dates de début et de fin
+  /// doivent toutes deux être comprises dans [chantier.dateDebut,
+  /// chantier.dateFin] (bornes incluses), en plus de la contrainte déjà
+  /// existante dateFin >= dateDebut. Utilisé à la fois pour borner les
+  /// sélecteurs de date et pour valider la saisie avant enregistrement
+  /// (voir CreerTacheScreen).
+  static bool datesTacheValides(
+      DateTime dateDebut, DateTime dateFin, Chantier chantier) {
+    if (dateFin.isBefore(dateDebut)) return false;
+    bool dansPlage(DateTime d) =>
+        !d.isBefore(chantier.dateDebut) && !d.isAfter(chantier.dateFin);
+    return dansPlage(dateDebut) && dansPlage(dateFin);
+  }
 }

@@ -104,8 +104,16 @@ public final class DtoMapper {
                 c.getBudget().doubleValue(),
                 EnumMapper.chantierStatutToDart(c.getStatut()),
                 c.getSeuilAlerteBudget(),
-                c.getToleranceRetard()
+                c.getToleranceRetard(),
+                c.getConducteur() != null ? c.getConducteur().getId().toString() : null,
+                c.getConducteur() != null ? nomComplet(c.getConducteur()) : null
         );
+    }
+
+    private static String nomComplet(Utilisateur u) {
+        String prenom = u.getPrenom() != null ? u.getPrenom().trim() : "";
+        String nom = u.getNom() != null ? u.getNom().trim() : "";
+        return (prenom + " " + nom).trim();
     }
 
     // ---------------- Tache ----------------
@@ -154,14 +162,21 @@ public final class DtoMapper {
         return new PhotoDto(
                 p.getId().toString(),
                 p.getChantier().getId().toString(),
-                p.getRapport().getId().toString(),
+                p.getRapport() != null ? p.getRapport().getId().toString() : "",
                 p.getTache() != null ? p.getTache().getId().toString() : null,
                 p.getTache() != null ? p.getTache().getTitre() : null,
                 p.getUrl(),
                 p.getLatitude(),
                 p.getLongitude(),
                 p.getHorodatage(),
-                p.getAnnotations()
+                // `annotations` est un @ElementCollection LAZY : passer la
+                // collection Hibernate telle quelle ne fait que copier la
+                // référence au proxy. Avec open-in-view=false, la session
+                // est déjà fermée au moment où Jackson sérialise la réponse
+                // -> LazyInitializationException ("no Session"). List.copyOf
+                // force le chargement ici, pendant que la transaction du
+                // service appelant est encore active.
+                List.copyOf(p.getAnnotations())
         );
     }
 

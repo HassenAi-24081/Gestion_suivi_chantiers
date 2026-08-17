@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../widgets/screen_header.dart';
 import 'terms_screen.dart';
 
 /// Écran "À propos de l'application" — identité de l'app, version et
@@ -11,112 +14,139 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('À propos de l\'application')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Center(
-            child: Column(
-              children: [
-                Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    color: AppColors.navy,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Icon(Icons.foundation_rounded, color: Colors.white, size: 36),
-                ),
-                const SizedBox(height: 14),
-                const Text('BuildTrack', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text('Version $_version', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 28),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text('Notre mission', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
-                  SizedBox(height: 8),
-                  Text(
-                    "BuildTrack aide les entreprises du BTP à suivre leurs chantiers au quotidien : "
-                    "avancement des tâches, rapports journaliers, photos, dépenses et alertes, "
-                    "accessibles à toute l'équipe depuis le terrain comme depuis le bureau, "
-                    "même hors connexion.",
-                    style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Column(
-              children: [
-                _feature(Icons.apartment_outlined, 'Suivi de chantiers',
-                    'Avancement réel vs théorique, budgets et échéances en un coup d\'œil.'),
-                const Divider(height: 1, indent: 56),
-                _feature(Icons.checklist_rounded, 'Tâches & équipes',
-                    'Planification, affectation et suivi de l\'avancement de chaque tâche.'),
-                const Divider(height: 1, indent: 56),
-                _feature(Icons.description_outlined, 'Rapports journaliers',
-                    'Météo, effectif, incidents et photos, synchronisés automatiquement.'),
-                const Divider(height: 1, indent: 56),
-                _feature(Icons.notifications_active_outlined, 'Alertes intelligentes',
-                    'Retards et dépassements budgétaires détectés automatiquement.'),
-                const Divider(height: 1, indent: 56),
-                _feature(Icons.cloud_off_outlined, 'Mode hors ligne',
-                    'Continuez à travailler sur le terrain, la synchronisation se fait dès le retour du réseau.'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.description_outlined, color: AppColors.navy),
-                  title: const Text("Conditions d'utilisation"),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const TermsScreen()),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          const Center(
-            child: Text(
-              '© BuildTrack — Tous droits réservés.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
+    final t = AppLocalizations.of(context);
+    final features = [
+      (LucideIcons.building2, t.featureSitesTitle, t.featureSitesDesc),
+      (LucideIcons.listChecks, t.featureTasksTeamsTitle, t.featureTasksTeamsDesc),
+      (LucideIcons.fileText, t.featureReportsTitle, t.featureReportsDesc),
+      (LucideIcons.bell, t.featureAlertsTitle, t.featureAlertsDesc),
+      (LucideIcons.cloudOff, t.featureOfflineTitle, t.featureOfflineDesc),
+    ];
 
-  Widget _feature(IconData icon, String titre, String description) {
-    return ListTile(
-      leading: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: ScreenHeader(title: t.aboutAppLabel),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(28)),
+                      child: Icon(LucideIcons.building2, size: 40, color: AppColors.primaryForeground),
+                    ),
+                    const SizedBox(height: 16),
+                    Text('BuildTrack', style: AppTheme.display(fontSize: 24, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('${t.versionPrefix} $_version', style: AppTheme.sans(fontSize: 14, color: AppColors.mutedForeground)),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.missionTitle, style: AppTheme.sans(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                      const SizedBox(height: 8),
+                      Text(t.missionBody, style: AppTheme.sans(fontSize: 13, height: 1.5, color: AppColors.mutedForeground)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.whatsInsideLabel.toUpperCase(),
+                        style: AppTheme.sans(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mutedForeground, letterSpacing: 1.0)),
+                    const SizedBox(height: 8),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: features.length,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.05),
+                      itemBuilder: (context, i) {
+                        final (icon, title, desc) = features[i];
+                        return Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.card,
+                            borderRadius: BorderRadius.circular(AppRadius.xl),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(color: AppColors.brandMuted, borderRadius: BorderRadius.circular(AppRadius.md)),
+                                child: Icon(icon, size: 18, color: AppColors.brand),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(title, style: AppTheme.sans(fontSize: 13, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 4),
+                              Text(desc, style: AppTheme.sans(fontSize: 11, color: AppColors.mutedForeground, height: 1.3)),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+                child: Column(
+                  children: [
+                    InkWell(
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TermsScreen())),
+                      borderRadius: BorderRadius.circular(AppRadius.xl),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(LucideIcons.fileText, size: 18, color: AppColors.mutedForeground),
+                            const SizedBox(width: 12),
+                            Text(t.termsOfUseLabel, style: AppTheme.sans(fontSize: 14, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(t.copyrightText, style: AppTheme.sans(fontSize: 11, color: AppColors.mutedForeground)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        child: Icon(icon, size: 18, color: AppColors.navy),
       ),
-      title: Text(titre, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-      subtitle: Text(description, style: const TextStyle(fontSize: 12, height: 1.35)),
     );
   }
 }

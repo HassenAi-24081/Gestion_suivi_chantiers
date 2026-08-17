@@ -12,6 +12,7 @@ import com.suivichantiers.model.Entreprise;
 import com.suivichantiers.model.Tache;
 import com.suivichantiers.model.Utilisateur;
 import com.suivichantiers.model.enums.ChantierStatut;
+import com.suivichantiers.model.enums.RoleType;
 import com.suivichantiers.model.enums.StatutDepense;
 import com.suivichantiers.repository.ChantierRepository;
 import com.suivichantiers.repository.DepenseRepository;
@@ -76,7 +77,39 @@ public class ChantierService {
         List<Chantier> chantiers = entrepriseGuard.estSuperAdmin(utilisateur)
                 ? chantierRepository.findAll()
                 : chantierRepository.findByEntreprise_Id(utilisateur.getEntrepriseId());
+        // Au-delà du cloisonnement par entreprise déjà appliqué ci-dessus,
+        // un utilisateur qui n'est ni Super Admin ni Admin Entreprise ne
+        // doit voir que les chantiers auxquels il est réellement rattaché
+        // (voir estAffecteAuChantier) — même règle appliquée à l'accès par
+        // id dans trouverEntiteVerifiee (GET /{id}, indicateurs, etc.).
+        if (utilisateur != null
+                && utilisateur.getRole() != RoleType.SUPER_ADMIN
+                && utilisateur.getRole() != RoleType.ADMIN_ENTREPRISE) {
+            chantiers = chantiers.stream()
+                    .filter(c -> estAffecteAuChantier(c, utilisateur))
+                    .toList();
+        }
         return chantiers.stream().map(DtoMapper::toDto).toList();
+    }
+
+    /**
+     * Détermine si un chantier est visible pour un utilisateur non-admin :
+     * - CONDUCTEUR : uniquement le chantier dont il est le conducteur
+     *   attitré (Chantier#conducteur, champ unique et obligatoire) ;
+     * - CHEF_CHANTIER / INGENIEUR / CLIENT (et tout autre rôle métier) :
+     *   uniquement les chantiers auxquels il a été explicitement affecté
+     *   via la table chantier_affectation (Chantier#equipe). Sans cette
+     *   vérification, ces rôles voyaient tous les chantiers de leur
+     *   entreprise, y compris ceux qui ne leur sont pas attribués — en
+     *   particulier un CLIENT pouvait consulter les chantiers d'autres
+     *   clients de la même entreprise.
+     */
+    private boolean estAffecteAuChantier(Chantier c, AuthenticatedUser utilisateur) {
+        if (utilisateur.getRole() == RoleType.CONDUCTEUR) {
+            return c.getConducteur() != null && utilisateur.estAuteur(c.getConducteur().getId());
+        }
+        return c.getEquipe() != null && c.getEquipe().stream()
+                .anyMatch(membre -> utilisateur.estAuteur(membre.getId()));
     }
 
     public ChantierDto obtenirParId(Long id, AuthenticatedUser utilisateur) {
@@ -98,6 +131,19 @@ public class ChantierService {
     Chantier trouverEntiteVerifiee(Long id, AuthenticatedUser utilisateur) {
         Chantier c = trouverEntite(id);
         entrepriseGuard.verifierChantier(c, utilisateur);
+        // Même règle que listerTous : un utilisateur qui n'est ni Super
+        // Admin ni Admin Entreprise n'accède (consultation, indicateurs,
+        // mise à jour, suppression...) qu'aux chantiers qui lui sont
+        // attribués (conducteur ou membre de l'équipe), même par id
+        // deviné/énuméré manuellement — sans quoi un Chef de chantier, un
+        // Ingénieur ou un Client pouvait consulter n'importe quel chantier
+        // de son entreprise en tapant directement son id dans l'URL.
+        if (utilisateur != null
+                && utilisateur.getRole() != RoleType.SUPER_ADMIN
+                && utilisateur.getRole() != RoleType.ADMIN_ENTREPRISE
+                && !estAffecteAuChantier(c, utilisateur)) {
+            throw ResourceNotFoundException.of("Chantier", id);
+        }
         return c;
     }
 
@@ -170,6 +216,7 @@ public class ChantierService {
         if (request.toleranceRetard() != null) {
             c.setToleranceRetard(request.toleranceRetard());
         }
+        c.setConducteur(resoudreConducteur(request.conducteurId(), c.getEntreprise()));
         if (request.equipeIds() != null) {
             Set<Utilisateur> equipe = new HashSet<>();
             for (String uid : request.equipeIds()) {
@@ -189,6 +236,29 @@ public class ChantierService {
             }
             c.setEquipe(equipe);
         }
+    }
+
+    /**
+     * Résout et valide le conducteur de travaux d'un chantier (champ
+     * obligatoire, voir Chantier#conducteur / ChantierRequest#conducteurId).
+     * Un chantier ne peut avoir pour conducteur qu'un utilisateur de rôle
+     * CONDUCTEUR appartenant à sa propre entreprise — même logique de
+     * cloisonnement que pour l'équipe (voir appliquerRequest ci-dessous).
+     */
+    private Utilisateur resoudreConducteur(String conducteurId, Entreprise entreprise) {
+        Utilisateur conducteur = utilisateurRepository.findById(Long.valueOf(conducteurId))
+                .orElseThrow(() -> ResourceNotFoundException.of("Utilisateur", conducteurId));
+        if (conducteur.getRole() == null || conducteur.getRole().getNom() != RoleType.CONDUCTEUR) {
+            throw new BadRequestException(
+                    "L'utilisateur " + conducteurId + " n'a pas le rôle Conducteur de travaux.");
+        }
+        if (entreprise != null
+                && (conducteur.getEntreprise() == null
+                    || !conducteur.getEntreprise().getId().equals(entreprise.getId()))) {
+            throw new BadRequestException(
+                    "Le conducteur de travaux doit appartenir à l'entreprise de ce chantier.");
+        }
+        return conducteur;
     }
 
     // ---------------- Règles de gestion (§12) ----------------

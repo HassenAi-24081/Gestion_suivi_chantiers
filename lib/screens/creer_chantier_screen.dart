@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
+import '../l10n/app_localizations.dart';
 import '../models/chantier.dart';
+import '../models/utilisateur.dart';
 import '../theme/app_theme.dart';
 
 /// Écran "Créer un chantier" — formulaire de création d'un nouveau
@@ -30,6 +32,62 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
   DateTime? _dateFin;
   ChantierStatut _statut = ChantierStatut.planifie;
   bool _chargement = false;
+
+  /// Conducteurs de travaux disponibles pour affectation — le champ est
+  /// obligatoire à la création (voir ChantierRequest#conducteurId côté
+  /// backend), donc chargé dès l'ouverture de l'écran, avant toute saisie.
+  List<Utilisateur> _conducteurs = [];
+  Utilisateur? _conducteurSelectionne;
+
+  /// Candidats à l'équipe (chef de chantier / ingénieur) — distincts du
+  /// conducteur, qui est un champ à part (Chantier#conducteur) et ne doit
+  /// donc pas être re-proposé ici. Champ optionnel, contrairement au
+  /// conducteur : un chantier peut être créé sans équipe assignée
+  /// d'emblée, des membres pourront toujours être rattachés plus tard via
+  /// l'affectation automatique à la création d'une tâche (voir
+  /// TacheService#ajouterAEquipeSiAbsent côté backend).
+  List<Utilisateur> _equipeCandidats = [];
+  final Set<String> _equipeSelectionnee = {};
+
+  bool _chargementEquipe = true;
+  String? _erreurEquipe;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerEquipe();
+  }
+
+  Future<void> _chargerEquipe() async {
+    setState(() {
+      _chargementEquipe = true;
+      _erreurEquipe = null;
+    });
+    try {
+      final equipe = await ApiService.fetchEquipe();
+      final conducteurs = equipe
+          .where((u) => u.role == RoleUtilisateur.conducteur)
+          .toList();
+      final candidats = equipe
+          .where((u) =>
+              u.role == RoleUtilisateur.ingenieur ||
+              u.role == RoleUtilisateur.chefChantier)
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _conducteurs = conducteurs;
+        _equipeCandidats = candidats;
+        _chargementEquipe = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreurEquipe =
+            e is ApiException ? e.message : AppLocalizations.of(context).serverContactError;
+        _chargementEquipe = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -63,11 +121,12 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
   }
 
   Future<void> _creerChantier() async {
+    final t = AppLocalizations.of(context);
     if (!_formKey.currentState!.validate()) return;
     if (_dateDebut == null || _dateFin == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Veuillez sélectionner les dates de début et de fin.'),
+        SnackBar(
+          content: Text(t.selectDatesError),
           backgroundColor: AppColors.statusDanger,
         ),
       );
@@ -75,9 +134,17 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
     }
     if (_dateFin!.isBefore(_dateDebut!)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text('La date de fin doit être postérieure à la date de début.'),
+        SnackBar(
+          content: Text(t.endDateAfterStartError),
+          backgroundColor: AppColors.statusDanger,
+        ),
+      );
+      return;
+    }
+    if (_conducteurSelectionne == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t.conducteurRequired),
           backgroundColor: AppColors.statusDanger,
         ),
       );
@@ -101,12 +168,16 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
             (double.tryParse(_seuilAlerteController.text.trim()) ?? 80) / 100,
         toleranceRetard:
             double.tryParse(_toleranceRetardController.text.trim()) ?? 5,
+        conducteurId: _conducteurSelectionne!.id,
       );
-      await ApiService.creerChantier(chantier);
+      await ApiService.creerChantier(
+        chantier,
+        equipeIds: _equipeSelectionnee.toList(),
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Chantier créé avec succès.'),
+        SnackBar(
+          content: Text(t.siteCreatedSuccess),
           backgroundColor: AppColors.statusOk,
         ),
       );
@@ -120,9 +191,8 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Impossible de contacter le serveur. Vérifiez votre connexion.'),
+        SnackBar(
+          content: Text(t.serverContactError),
           backgroundColor: AppColors.statusDanger,
         ),
       );
@@ -131,15 +201,16 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
     }
   }
 
-  String _formatDate(DateTime? d) {
-    if (d == null) return 'Sélectionner une date';
+  String _formatDate(DateTime? d, String placeholder) {
+    if (d == null) return placeholder;
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Créer un chantier')),
+      appBar: AppBar(title: Text(t.createSiteButton)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -147,22 +218,22 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Renseignez les informations du nouveau chantier.',
+              Text(
+                t.createSiteIntro,
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 24),
-              _fieldLabel('Nom du chantier'),
+              _fieldLabel(t.siteNameLabel),
               TextFormField(
                 controller: _nomController,
                 decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.apartment_outlined, size: 20)),
                 validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Veuillez saisir le nom du chantier'
+                    ? t.siteNameRequired
                     : null,
               ),
               const SizedBox(height: 16),
-              _fieldLabel('Description'),
+              _fieldLabel(t.descriptionLabel),
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 3,
@@ -170,23 +241,102 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                     prefixIcon: Icon(Icons.notes_outlined, size: 20)),
               ),
               const SizedBox(height: 16),
-              _fieldLabel('Adresse'),
+              _fieldLabel(t.addressLabel),
               TextFormField(
                 controller: _adresseController,
                 decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.location_on_outlined, size: 20)),
                 validator: (v) => (v == null || v.trim().isEmpty)
-                    ? "Veuillez saisir l'adresse"
+                    ? t.addressRequired
                     : null,
               ),
               const SizedBox(height: 16),
+              _fieldLabel(t.conducteurLabel),
+              if (_chargementEquipe)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                )
+              else if (_erreurEquipe != null)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_erreurEquipe!,
+                        style: TextStyle(
+                            color: AppColors.statusDanger, fontSize: 12)),
+                    TextButton(
+                        onPressed: _chargerEquipe, child: Text(t.retry)),
+                  ],
+                )
+              else if (_conducteurs.isEmpty)
+                Text(t.noConducteurAvailable,
+                    style: TextStyle(
+                        color: AppColors.statusDanger, fontSize: 12))
+              else
+                DropdownButtonFormField<Utilisateur>(
+                  initialValue: _conducteurSelectionne,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.engineering_outlined, size: 20),
+                    hintText: t.selectConducteurPlaceholder,
+                  ),
+                  items: _conducteurs
+                      .map((u) => DropdownMenuItem(
+                            value: u,
+                            child: Text(u.nomComplet),
+                          ))
+                      .toList(),
+                  onChanged: (v) => setState(() => _conducteurSelectionne = v),
+                  validator: (v) =>
+                      v == null ? t.conducteurRequired : null,
+                ),
+              const SizedBox(height: 16),
+              // Équipe (chef de chantier / ingénieur) — optionnelle, à la
+              // différence du conducteur : voir _equipeCandidats. Masquée
+              // pendant le chargement/erreur (déjà signalés ci-dessus par
+              // le bloc conducteur, chargés par le même appel réseau) et
+              // s'il n'y a simplement aucun candidat disponible.
+              if (!_chargementEquipe &&
+                  _erreurEquipe == null &&
+                  _equipeCandidats.isNotEmpty) ...[
+                _fieldLabel(t.teamTabLabel),
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: AppColors.border),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      for (final u in _equipeCandidats)
+                        CheckboxListTile(
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _equipeSelectionnee.contains(u.id),
+                          title: Text(u.nomComplet),
+                          subtitle: Text(u.role.label),
+                          onChanged: (checked) => setState(() {
+                            if (checked ?? false) {
+                              _equipeSelectionnee.add(u.id);
+                            } else {
+                              _equipeSelectionnee.remove(u.id);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('Latitude'),
+                        _fieldLabel(t.latitudeLabel),
                         TextFormField(
                           controller: _latitudeController,
                           keyboardType:
@@ -201,7 +351,7 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('Longitude'),
+                        _fieldLabel(t.longitudeLabel),
                         TextFormField(
                           controller: _longitudeController,
                           keyboardType:
@@ -220,13 +370,13 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('Date de début'),
+                        _fieldLabel(t.startDateLabel),
                         InkWell(
                           onTap: () => _choisirDate(debut: true),
                           child: InputDecorator(
                             decoration: const InputDecoration(
                                 prefixIcon: Icon(Icons.event_outlined, size: 20)),
-                            child: Text(_formatDate(_dateDebut)),
+                            child: Text(_formatDate(_dateDebut, t.selectDatePlaceholder)),
                           ),
                         ),
                       ],
@@ -237,13 +387,13 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _fieldLabel('Date de fin'),
+                        _fieldLabel(t.endDateLabel),
                         InkWell(
                           onTap: () => _choisirDate(debut: false),
                           child: InputDecorator(
                             decoration: const InputDecoration(
                                 prefixIcon: Icon(Icons.event_outlined, size: 20)),
-                            child: Text(_formatDate(_dateFin)),
+                            child: Text(_formatDate(_dateFin, t.selectDatePlaceholder)),
                           ),
                         ),
                       ],
@@ -252,7 +402,7 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              _fieldLabel('Budget (MRU)'),
+              _fieldLabel(t.budgetLabel),
               TextFormField(
                 controller: _budgetController,
                 keyboardType:
@@ -261,15 +411,15 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                     prefixIcon: Icon(Icons.payments_outlined, size: 20)),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) {
-                    return 'Veuillez saisir le budget';
+                    return t.budgetRequired;
                   }
                   final n = double.tryParse(v.trim());
-                  if (n == null || n < 0) return 'Budget invalide';
+                  if (n == null || n < 0) return t.invalidBudget;
                   return null;
                 },
               ),
               const SizedBox(height: 16),
-              _fieldLabel('Statut'),
+              _fieldLabel(t.statusLabel),
               DropdownButtonFormField<ChantierStatut>(
                 initialValue: _statut,
                 decoration: const InputDecoration(
@@ -280,35 +430,33 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                 onChanged: (v) => setState(() => _statut = v ?? _statut),
               ),
               const SizedBox(height: 16),
-              _fieldLabel('Seuil alerte budget (%)'),
+              _fieldLabel(t.alertThresholdLabel),
               TextFormField(
                 controller: _seuilAlerteController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.warning_amber_outlined, size: 20),
-                  helperText:
-                      "Pourcentage du budget déclenchant une alerte (ex. 80)",
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.warning_amber_outlined, size: 20),
+                  helperText: t.alertThresholdHelper,
                 ),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return null;
                   final n = double.tryParse(v.trim());
                   if (n == null || n < 0 || n > 100) {
-                    return 'Doit être compris entre 0 et 100';
+                    return t.percentRangeError;
                   }
                   return null;
                 },
               ),
               const SizedBox(height: 16),
-              _fieldLabel('Tolérance de retard (points %)'),
+              _fieldLabel(t.delayToleranceLabel),
               TextFormField(
                 controller: _toleranceRetardController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.schedule_outlined, size: 20),
-                  helperText:
-                      "Écart toléré avant déclenchement d'une alerte de retard",
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.schedule_outlined, size: 20),
+                  helperText: t.delayToleranceHelper,
                 ),
               ),
               const SizedBox(height: 28),
@@ -323,7 +471,7 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                           child: CircularProgressIndicator(
                               strokeWidth: 2.4, color: Colors.white),
                         )
-                      : const Text('Créer le chantier'),
+                      : Text(t.createSiteSubmitButton),
                 ),
               ),
               const SizedBox(height: 12),
@@ -338,7 +486,7 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
         padding: const EdgeInsets.only(bottom: 6, left: 2),
         child: Text(
           text.toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: AppColors.textSecondary,

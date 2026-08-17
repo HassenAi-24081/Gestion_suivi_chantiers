@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../data/mock_data.dart';
+import '../l10n/app_localizations.dart';
 import '../models/alerte.dart';
 import '../theme/app_theme.dart';
+import '../widgets/screen_header.dart';
 import 'chantier_detail_screen.dart';
 
 /// Écran "Alertes" — liste des alertes générées automatiquement (retard de
@@ -10,7 +12,14 @@ import 'chantier_detail_screen.dart';
 /// bord affichait déjà un compteur d'alertes actives mais aucun écran ne
 /// permettait de les consulter : c'est ce que cet écran ajoute.
 class AlertesScreen extends StatefulWidget {
-  const AlertesScreen({super.key});
+  /// Affiche le bouton retour de [ScreenHeader]. À désactiver lorsque cet
+  /// écran est utilisé comme onglet racine de la navigation basse (voir
+  /// AccueilScreen) : il n'y a alors rien à "dépiler", contrairement au
+  /// cas où l'écran est ouvert via `Navigator.push` (ex. depuis le
+  /// tableau de bord).
+  final bool showBack;
+
+  const AlertesScreen({super.key, this.showBack = true});
 
   @override
   State<AlertesScreen> createState() => _AlertesScreenState();
@@ -32,7 +41,7 @@ class _AlertesScreenState extends State<AlertesScreen> {
     if (user == null) {
       setState(() {
         _chargement = false;
-        _erreur = 'Non connecté.';
+        _erreur = AppLocalizations.of(context).notConnectedMessage;
       });
       return;
     }
@@ -51,7 +60,7 @@ class _AlertesScreenState extends State<AlertesScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Impossible de charger les alertes.';
+        _erreur = e is ApiException ? e.message : AppLocalizations.of(context).loadAlertsError;
         _chargement = false;
       });
     }
@@ -94,9 +103,9 @@ class _AlertesScreenState extends State<AlertesScreen> {
   Color _typeColor(TypeAlerte type) {
     switch (type) {
       case TypeAlerte.retard:
-        return AppColors.statusDanger;
+        return AppColors.destructive;
       case TypeAlerte.budget:
-        return AppColors.statusWarning;
+        return AppColors.warning;
     }
   }
 
@@ -111,161 +120,138 @@ class _AlertesScreenState extends State<AlertesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final alertes = _alertes;
-    final fmt = DateFormat('d MMM yyyy · HH:mm', 'fr_FR');
+    final langCode = Localizations.localeOf(context).languageCode;
+    final fmt = DateFormat('d MMM yyyy · HH:mm',
+        langCode == 'ar' ? 'ar' : (langCode == 'en' ? 'en_US' : 'fr_FR'));
     final nonLuesCount = alertes.where((a) => !a.lue).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Alertes'),
-        actions: [
-          if (nonLuesCount > 0)
-            TextButton(
-              onPressed: _toutMarquerLu,
-              child: const Text('Tout marquer comme lu',
-                  style: TextStyle(color: Colors.white, fontSize: 12.5)),
-            ),
-        ],
+      backgroundColor: AppColors.background,
+      appBar: ScreenHeader(
+        title: t.alertsTabLabel,
+        subtitle: t.alertsNeedAttentionSubtitle('$nonLuesCount'),
+        showBack: widget.showBack,
+        action: nonLuesCount > 0
+            ? TextButton(
+                onPressed: _toutMarquerLu,
+                child: Text(t.markAllReadButton, style: AppTheme.sans(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.brand)),
+              )
+            : null,
       ),
-      body: _chargement
-          ? const Center(child: CircularProgressIndicator())
-          : _erreur != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
-                        const SizedBox(height: 16),
-                        ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
-                      ],
-                    ),
-                  ),
-                )
-              : alertes.isEmpty
-                  ? const Center(child: Text('Aucune alerte pour le moment.'))
-                  : RefreshIndicator(
-                      onRefresh: _charger,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: alertes.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) {
-                          final a = alertes[i];
-                          final estLue = a.lue;
-                          final color = _typeColor(a.type);
-
-                          return Card(
-                            color: estLue
-                                ? AppColors.surface
-                                : color.withValues(alpha: 0.05),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(18),
-                              onTap: () {
-                                _marquerLue(a);
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        ChantierDetailScreen(chantierId: a.chantierId),
-                                  ),
-                                );
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 38,
-                                      height: 38,
-                                      decoration: BoxDecoration(
-                                        color: color.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Icon(_typeIcon(a.type),
-                                          color: color, size: 19),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  a.chantierNom,
-                                                  style: TextStyle(
-                                                    fontWeight: estLue
-                                                        ? FontWeight.w600
-                                                        : FontWeight.w800,
-                                                    fontSize: 13.5,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (!estLue)
-                                                Container(
-                                                  width: 8,
-                                                  height: 8,
-                                                  margin:
-                                                      const EdgeInsets.only(left: 6),
-                                                  decoration:const BoxDecoration(
-                                                    color: AppColors.orange,
-                                                    shape: BoxShape.circle,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            a.message,
-                                            style: const TextStyle(
-                                              fontSize: 12.5,
-                                              color: AppColors.textPrimary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Row(
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                    horizontal: 8, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: color.withValues(alpha: 0.12),
-                                                  borderRadius:
-                                                      BorderRadius.circular(20),
-                                                ),
-                                                child: Text(
-                                                  a.type.label,
-                                                  style: TextStyle(
-                                                    color: color,
-                                                    fontSize: 10.5,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                fmt.format(a.dateDeclenchement),
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: AppColors.textSecondary,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+      body: SafeArea(
+        top: false,
+        child: _chargement
+            ? const Center(child: CircularProgressIndicator())
+            : _erreur != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_erreur!, textAlign: TextAlign.center, style: AppTheme.sans(color: AppColors.mutedForeground)),
+                          const SizedBox(height: 16),
+                          ElevatedButton(onPressed: _charger, child: Text(t.retry)),
+                        ],
                       ),
                     ),
+                  )
+                : alertes.isEmpty
+                    ? Center(child: Text(t.noAlertYet, style: AppTheme.sans(color: AppColors.mutedForeground)))
+                    : RefreshIndicator(
+                        onRefresh: _charger,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+                          itemCount: alertes.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          itemBuilder: (context, i) {
+                            final a = alertes[i];
+                            final estLue = a.lue;
+                            final color = _typeColor(a.type);
+
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: estLue ? AppColors.card : color.withValues(alpha: 0.05),
+                                borderRadius: BorderRadius.circular(AppRadius.xl),
+                                border: Border.all(color: estLue ? AppColors.border : color.withValues(alpha: 0.3)),
+                              ),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(AppRadius.xl),
+                                onTap: () {
+                                  _marquerLue(a);
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => ChantierDetailScreen(chantierId: a.chantierId),
+                                    ),
+                                  );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: 40,
+                                        height: 40,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(AppRadius.md)),
+                                        child: Icon(_typeIcon(a.type), color: color, size: 20),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    a.chantierNom,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: AppTheme.sans(fontSize: 14, fontWeight: estLue ? FontWeight.w600 : FontWeight.w800),
+                                                  ),
+                                                ),
+                                                if (!estLue)
+                                                  Container(
+                                                    width: 8,
+                                                    height: 8,
+                                                    margin: const EdgeInsets.only(left: 6),
+                                                    decoration: BoxDecoration(color: AppColors.warning, shape: BoxShape.circle),
+                                                  ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(a.message, style: AppTheme.sans(fontSize: 12.5, color: AppColors.mutedForeground)),
+                                            const SizedBox(height: 8),
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                  decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+                                                  child: Text(
+                                                    a.type.label,
+                                                    style: AppTheme.sans(fontSize: 10.5, fontWeight: FontWeight.w700, color: color),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(fmt.format(a.dateDeclenchement), style: AppTheme.sans(fontSize: 11, color: AppColors.mutedForeground)),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+      ),
     );
   }
 }

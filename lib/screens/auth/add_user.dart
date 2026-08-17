@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../data/mock_data.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/utilisateur.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_form.dart';
+import '../../widgets/screen_header.dart';
 
 /// Écran "Ajouter un utilisateur" — création d'un membre d'équipe par un
 /// Admin Entreprise (ou un Super Admin) via ApiService.creerUtilisateur,
@@ -77,26 +80,23 @@ class _AddUserScreenState extends State<AddUserScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Utilisateur créé avec succès. Ses identifiants de connexion lui ont été envoyés par e-mail.'),
-          backgroundColor: AppColors.statusOk,
+        SnackBar(
+          content: Text(AppLocalizations.of(context).userCreatedSuccess),
+          backgroundColor: AppColors.success,
         ),
       );
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(e.message), backgroundColor: AppColors.statusDanger),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.destructive),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Impossible de contacter le serveur. Vérifiez votre connexion.'),
-          backgroundColor: AppColors.statusDanger,
+        SnackBar(
+          content: Text(AppLocalizations.of(context).serverContactError),
+          backgroundColor: AppColors.destructive,
         ),
       );
     } finally {
@@ -104,127 +104,120 @@ class _AddUserScreenState extends State<AddUserScreen> {
     }
   }
 
+  bool get _entrepriseIdModifiable =>
+      ApiService.utilisateurCourant?.role == RoleUtilisateur.superAdmin;
+
+  InputDecoration _decoration(IconData icon, {String? helperText}) => appFieldDecoration().copyWith(
+        prefixIcon: Icon(icon, size: 20, color: AppColors.mutedForeground),
+        helperText: helperText,
+        helperStyle: AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajouter un utilisateur')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Renseignez les informations du nouveau membre de votre entreprise. '
-                'Un mot de passe temporaire sera généré automatiquement et envoyé '
-                'par e-mail avec ses identifiants de connexion.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 24),
-              _fieldLabel('Nom complet'),
-              TextFormField(
-                controller: _nomController,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.badge_outlined, size: 20)),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Veuillez saisir le nom'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('E-mail'),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.mail_outline_rounded, size: 20)),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return 'Veuillez saisir un e-mail';
-                  }
-                  if (!v.contains('@')) return 'E-mail invalide';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Téléphone'),
-              TextFormField(
-                controller: _telephoneController,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.phone_outlined, size: 20)),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Veuillez saisir le téléphone'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Rôle'),
-              DropdownButtonFormField<RoleUtilisateur>(
-                initialValue: _role,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.work_outline_rounded, size: 20)),
-                items: _rolesDisponibles
-                    .map(
-                        (r) => DropdownMenuItem(value: r, child: Text(r.label)))
-                    .toList(),
-                onChanged: (v) => setState(() => _role = v ?? _role),
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('ID entreprise'),
-              TextFormField(
-                controller: _entrepriseIdController,
-                keyboardType: TextInputType.number,
-                // Un Admin Entreprise ne peut créer des utilisateurs que
-                // dans sa propre entreprise (vérifié côté serveur, voir
-                // UtilisateurService#creer) : le champ est donc verrouillé
-                // pour ce rôle plutôt que de laisser une modification qui
-                // échouera systématiquement avec un 403. Seul le Super
-                // Admin (qui peut cibler n'importe quelle entreprise) peut
-                // le modifier.
-                enabled: ApiService.utilisateurCourant?.role == RoleUtilisateur.superAdmin,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.apartment_outlined, size: 20),
-                  helperText: ApiService.utilisateurCourant?.role == RoleUtilisateur.superAdmin
-                      ? null
-                      : "Votre entreprise — ce champ ne peut pas être modifié",
+      backgroundColor: AppColors.background,
+      appBar: ScreenHeader(title: t.addUserButton),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t.addUserIntro, style: AppTheme.sans(fontSize: 13, color: AppColors.mutedForeground)),
+                const SizedBox(height: 24),
+                AppField(
+                  label: t.fullNameLabel,
+                  child: TextFormField(
+                    controller: _nomController,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(Icons.badge_outlined),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? t.nameRequired : null,
+                  ),
                 ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? "Veuillez saisir l'ID de l'entreprise"
-                    : null,
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _chargement ? null : _creerUtilisateur,
-                  child: _chargement
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2.4, color: Colors.white),
-                        )
-                      : const Text("Créer l'utilisateur"),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.emailLabel,
+                  child: TextFormField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(Icons.mail_outline_rounded),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return t.emailRequired;
+                      if (!v.contains('@')) return t.invalidEmail;
+                      return null;
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-            ],
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.phoneLabel,
+                  child: TextFormField(
+                    controller: _telephoneController,
+                    keyboardType: TextInputType.phone,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(Icons.phone_outlined),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? t.phoneRequired : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.userRole,
+                  child: DropdownButtonFormField<RoleUtilisateur>(
+                    initialValue: _role,
+                    style: AppTheme.sans(fontSize: 14, color: AppColors.foreground),
+                    decoration: _decoration(Icons.work_outline_rounded),
+                    items: _rolesDisponibles.map((r) => DropdownMenuItem(value: r, child: Text(r.label))).toList(),
+                    onChanged: (v) => setState(() => _role = v ?? _role),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.companyIdLabel,
+                  child: TextFormField(
+                    controller: _entrepriseIdController,
+                    keyboardType: TextInputType.number,
+                    style: AppTheme.sans(fontSize: 14),
+                    // Un Admin Entreprise ne peut créer des utilisateurs
+                    // que dans sa propre entreprise (vérifié côté
+                    // serveur, voir UtilisateurService#creer) : le champ
+                    // est donc verrouillé pour ce rôle plutôt que de
+                    // laisser une modification qui échouera
+                    // systématiquement avec un 403. Seul le Super Admin
+                    // (qui peut cibler n'importe quelle entreprise) peut
+                    // le modifier.
+                    enabled: _entrepriseIdModifiable,
+                    decoration: _decoration(
+                      Icons.apartment_outlined,
+                      helperText: _entrepriseIdModifiable ? null : t.companyIdHelperText,
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? t.companyIdRequired : null,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _chargement ? null : _creerUtilisateur,
+                    child: _chargement
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                          )
+                        : Text(t.createUserButton),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-
-  Widget _fieldLabel(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6, left: 2),
-        child: Text(
-          text.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary,
-            letterSpacing: 0.3,
-          ),
-        ),
-      );
 }

@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icône adaptative (Android 8.0+, API 26) : premier plan (grue + badge de
-     validation, voir mipmap-*/ic_launcher_foreground.png) sur fond uni
-     assorti au thème de l'app (voir ic_launcher_background dans
-     values/colors.xml). Le système applique lui-même la forme du masque
-     (cercle, "squircle", etc. selon le launcher). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background"/>
-    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+  <background android:drawable="@color/ic_launcher_background"/>
+  <foreground>
+      <inset
+          android:drawable="@drawable/ic_launcher_foreground"
+          android:inset="16%" />
+  </foreground>
 </adaptive-icon>

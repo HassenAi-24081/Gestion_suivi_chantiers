@@ -72,7 +72,7 @@ class _SCurvePainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '$pct%',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

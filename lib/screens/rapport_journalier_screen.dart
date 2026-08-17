@@ -2,12 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/mock_data.dart';
 import '../data/storage_service.dart';
 import '../data/sync_repository.dart';
+import '../l10n/app_localizations.dart';
 import '../models/rapport_journalier.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_form.dart';
+import '../widgets/settings_rows.dart';
 import '../widgets/sync_banner.dart';
 
 /// Photo sélectionnée en étape 3 : soit en cours de téléversement, soit
@@ -23,7 +27,10 @@ class _PhotoEnCours {
   bool horsLigne;
   String? erreur;
 
-  _PhotoEnCours({required this.fichier, this.enCours = true, this.capture, this.horsLigne = false});
+  _PhotoEnCours({required this.fichier})
+      : enCours = true,
+        capture = null,
+        horsLigne = false;
 }
 
 /// Formulaire guidé en étapes — objectif annoncé dans le concept :
@@ -68,6 +75,23 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
   bool _envoiEnCours = false;
 
   static const _meteoOptions = ['Ensoleillé', 'Nuageux', 'Pluie', 'Vent de sable'];
+  static const _meteoIcons = {
+    'Ensoleillé': LucideIcons.sun,
+    'Nuageux': LucideIcons.cloud,
+    'Pluie': LucideIcons.cloudRain,
+    'Vent de sable': LucideIcons.wind,
+  };
+
+  /// Les valeurs de [_meteoOptions] sont les valeurs canoniques stockées
+  /// côté serveur (comparées à `r.meteo`) : on ne les traduit donc jamais
+  /// elles-mêmes, seul leur libellé affiché est localisé.
+  String _meteoLabel(AppLocalizations t, String valeur) => switch (valeur) {
+        'Ensoleillé' => t.weatherSunny,
+        'Nuageux' => t.weatherCloudy,
+        'Pluie' => t.weatherRain,
+        'Vent de sable' => t.weatherSandstorm,
+        _ => valeur,
+      };
 
   @override
   void initState() {
@@ -87,9 +111,9 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
         if (!mounted) return;
         Navigator.of(context).pop(false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ce rapport a été approuvé : il est en lecture seule.'),
-            backgroundColor: AppColors.statusDanger,
+          SnackBar(
+            content: Text(AppLocalizations.of(context).reportApprovedReadOnly),
+            backgroundColor: AppColors.destructive,
           ),
         );
       });
@@ -111,34 +135,42 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
     }
   }
 
+  void _back() {
+    if (_step > 0) {
+      setState(() => _step--);
+    } else {
+      Navigator.of(context).pop(false);
+    }
+  }
+
   // ---------------- Photos : caméra / galerie / téléversement ----------------
 
   Future<void> _ajouterPhoto() async {
+    final t = AppLocalizations.of(context);
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppColors.radiusLg)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Ajouter une photo',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                child: Text(t.addPhotoTitle, style: AppTheme.display(fontSize: 16, fontWeight: FontWeight.w700)),
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.camera_alt_outlined, color: AppColors.navy),
-              title: const Text('Prendre une photo'),
+              leading: Icon(LucideIcons.camera, color: AppColors.brand),
+              title: Text(t.takePhotoOption, style: AppTheme.sans(fontSize: 14)),
               onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined, color: AppColors.navy),
-              title: const Text('Choisir dans la galerie'),
+              leading: Icon(LucideIcons.image, color: AppColors.brand),
+              title: Text(t.choosePhotoGalleryOption, style: AppTheme.sans(fontSize: 14)),
               onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
             ),
             const SizedBox(height: 8),
@@ -172,7 +204,7 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
       if (!mounted) return;
       setState(() {
         entree.enCours = false;
-        entree.erreur = 'Échec du téléversement';
+        entree.erreur = AppLocalizations.of(context).uploadFailedError;
       });
     }
   }
@@ -184,12 +216,13 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
   // ---------------- Envoi du rapport ----------------
 
   Future<void> _envoyer() async {
+    final t = AppLocalizations.of(context);
     final utilisateur = ApiService.utilisateurCourant;
     if (utilisateur == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Session expirée, veuillez vous reconnecter.'),
-          backgroundColor: AppColors.statusDanger,
+        SnackBar(
+          content: Text(t.sessionExpiredError),
+          backgroundColor: AppColors.destructive,
         ),
       );
       return;
@@ -197,8 +230,8 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
 
     if (_photos.any((p) => p.enCours)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Le téléversement des photos est encore en cours…'),
+        SnackBar(
+          content: Text(t.photosStillUploading),
         ),
       );
       return;
@@ -246,25 +279,23 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(horsLigne
-              ? 'Hors ligne : rapport enregistré localement, il sera synchronisé automatiquement.'
-              : (widget.estModification
-                  ? 'Rapport mis à jour avec succès.'
-                  : 'Rapport enregistré avec succès.')),
-          backgroundColor: horsLigne ? AppColors.offline : AppColors.statusOk,
+              ? t.offlineReportSaved
+              : (widget.estModification ? t.reportUpdatedSuccess : t.reportSavedSuccess)),
+          backgroundColor: horsLigne ? AppColors.offline : AppColors.success,
         ),
       );
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.statusDanger),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.destructive),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Une erreur inattendue est survenue.'),
-          backgroundColor: AppColors.statusDanger,
+        SnackBar(
+          content: Text(t.unexpectedError),
+          backgroundColor: AppColors.destructive,
         ),
       );
     } finally {
@@ -274,223 +305,266 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final steps = [
+      t.weatherWorkforceStepTitle,
+      t.incidentsObservationsStepTitle,
+      t.progressPhotosStepTitle,
+      t.eSignatureStepTitle,
+    ];
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.estModification ? 'Modifier le rapport' : 'Rapport journalier'),
-      ),
-      body: Column(
-        children: [
-          const LiveSyncBanner(),
-          LinearProgressIndicator(
-            value: (_step + 1) / 4,
-            backgroundColor: AppColors.divider,
-            valueColor: const AlwaysStoppedAnimation(AppColors.orange),
-            minHeight: 4,
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: _buildStep(),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: AppColors.background, border: Border(bottom: BorderSide(color: AppColors.border))),
               child: Row(
                 children: [
-                  if (_step > 0)
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _envoiEnCours ? null : () => setState(() => _step--),
-                        child: const Text('Précédent'),
-                      ),
+                  GestureDetector(
+                    onTap: _envoiEnCours ? null : _back,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
+                      child: Icon(LucideIcons.arrowLeft, size: 20, color: AppColors.foreground),
                     ),
-                  if (_step > 0) const SizedBox(width: 12),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: (_envoiEnCours || (_step == 3 && !_signe)) ? null : _next,
-                      child: _envoiEnCours
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2.4, color: Colors.white),
-                            )
-                          : Text(_step < 3
-                              ? 'Continuer'
-                              : (widget.estModification ? 'Enregistrer les modifications' : 'Valider et signer')),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t.stepXofY('${_step + 1}', '${steps.length}'),
+                            style: AppTheme.sans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.mutedForeground)),
+                        Text(steps[_step], style: AppTheme.display(fontSize: 16, fontWeight: FontWeight.w700)),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+            const LiveSyncBanner(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Row(
+                children: List.generate(steps.length, (i) {
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: i == steps.length - 1 ? 0 : 6),
+                      child: Container(
+                        height: 4,
+                        decoration: BoxDecoration(color: i <= _step ? AppColors.brand : AppColors.muted, borderRadius: BorderRadius.circular(999)),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                child: _buildStep(),
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: Row(
+                  children: [
+                    if (_step > 0)
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _envoiEnCours ? null : () => setState(() => _step--),
+                          child: Text(t.previousButton),
+                        ),
+                      ),
+                    if (_step > 0) const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: (_envoiEnCours || (_step == 3 && !_signe)) ? null : _next,
+                        child: _envoiEnCours
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                              )
+                            : Text(_step < 3
+                                ? t.continueButton
+                                : (widget.estModification ? t.saveChangesButton : t.validateAndSignButton)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildStep() {
+    final t = AppLocalizations.of(context);
     switch (_step) {
       case 0:
-        return _StepWrapper(
-          title: 'Météo & effectif',
-          subtitle: 'Étape 1 / 4',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Conditions météo', style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                children: _meteoOptions.map((m) {
-                  return ChoiceChip(
-                    label: Text(m),
-                    selected: _meteo == m,
-                    onSelected: (_) => setState(() => _meteo = m),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 28),
-              const Text('Effectif présent sur le chantier', style: TextStyle(fontWeight: FontWeight.w600)),
-              Row(
-                children: [
-                  Expanded(
-                    child: Slider(
-                      value: _effectif,
-                      min: 0,
-                      max: 60,
-                      divisions: 60,
-                      activeColor: AppColors.orange,
-                      label: _effectif.toInt().toString(),
-                      onChanged: (v) => setState(() => _effectif = v),
-                    ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t.weatherConditionsLabel, style: AppTheme.sans(fontSize: 14, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 10),
+            ChoiceChips<String>(
+              options: _meteoOptions,
+              value: _meteo,
+              labelOf: (m) => _meteoLabel(t, m),
+              iconOf: (m) => _meteoIcons[m]!,
+              onChanged: (m) => setState(() => _meteo = m),
+            ),
+            const SizedBox(height: 28),
+            Text(t.workforcePresentLabel, style: AppTheme.sans(fontSize: 14, fontWeight: FontWeight.w600)),
+            Row(
+              children: [
+                Expanded(
+                  child: Slider(
+                    value: _effectif,
+                    min: 0,
+                    max: 60,
+                    divisions: 60,
+                    activeColor: AppColors.brand,
+                    label: _effectif.toInt().toString(),
+                    onChanged: (v) => setState(() => _effectif = v),
                   ),
-                  SizedBox(
-                    width: 44,
-                    child: Text(
-                      _effectif.toInt().toString(),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                    ),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    _effectif.toInt().toString(),
+                    textAlign: TextAlign.center,
+                    style: AppTheme.display(fontWeight: FontWeight.w700, fontSize: 16),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         );
       case 1:
-        return _StepWrapper(
-          title: 'Incidents & observations',
-          subtitle: 'Étape 2 / 4',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Incidents', style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              TextField(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppField(
+              label: t.incidentsLabel,
+              child: TextField(
                 controller: _incidentsController,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'Décrire tout incident, arrêt de travail ou remarque particulière (facultatif)…',
-                ),
+                style: AppTheme.sans(fontSize: 14),
+                decoration: appFieldDecoration(placeholder: t.incidentsHint),
               ),
-              const SizedBox(height: 20),
-              const Text('Observations', style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              TextField(
+            ),
+            const SizedBox(height: 20),
+            AppField(
+              label: t.observationsLabel,
+              child: TextField(
                 controller: _observationsController,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'Observations générales sur la journée (facultatif)…',
-                ),
+                style: AppTheme.sans(fontSize: 14),
+                decoration: appFieldDecoration(placeholder: t.observationsHint),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       case 2:
-        return _StepWrapper(
-          title: 'Photos d\'avancement',
-          subtitle: 'Étape 3 / 4',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Prenez une photo avec l\'appareil ou choisissez-en une dans la galerie. Elle sera téléversée immédiatement.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 3,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+              child: Row(
                 children: [
-                  ..._photos.map(_photoThumb),
-                  DottedAddTile(onTap: _ajouterPhoto),
+                  Icon(LucideIcons.camera, size: 20, color: AppColors.brand),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(t.photoInstructions, style: AppTheme.sans(fontSize: 13.5, color: AppColors.mutedForeground))),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 16),
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 3,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              children: [
+                ..._photos.map(_photoThumb),
+                DottedAddTile(onTap: _ajouterPhoto),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('${_photos.length} ${t.itemPlural}', style: AppTheme.sans(fontSize: 12, color: AppColors.mutedForeground)),
+          ],
         );
       case 3:
       default:
-        return _StepWrapper(
-          title: 'Signature électronique',
-          subtitle: 'Étape 4 / 4',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Signez pour valider le rapport du jour.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                height: 180,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppColors.radiusMd),
-                  border: Border.all(color: AppColors.divider),
-                ),
-                child: GestureDetector(
-                  onPanUpdate: (details) {
-                    setState(() {
-                      _signaturePoints.add(details.localPosition);
-                      _signe = true;
-                    });
-                  },
-                  onPanEnd: (_) => setState(() => _signaturePoints.add(Offset.infinite)),
-                  child: CustomPaint(
-                    painter: _SignaturePainter(points: _signaturePoints),
-                    child: Container(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+              child: Row(
                 children: [
-                  Text(
-                    _signe ? 'Signature enregistrée' : 'Tracez votre signature ci-dessus',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: _signe ? AppColors.statusOk : AppColors.textSecondary,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _signaturePoints.clear();
-                      _signe = false;
-                    }),
-                    child: const Text('Effacer'),
-                  ),
+                  Icon(LucideIcons.penLine, size: 20, color: AppColors.brand),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(t.signToValidate, style: AppTheme.sans(fontSize: 13.5, color: AppColors.mutedForeground))),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              height: 180,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: AppColors.secondary,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+                border: Border.all(color: AppColors.border, width: 2),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: GestureDetector(
+                onPanUpdate: (details) {
+                  setState(() {
+                    _signaturePoints.add(details.localPosition);
+                    _signe = true;
+                  });
+                },
+                onPanEnd: (_) => setState(() => _signaturePoints.add(Offset.infinite)),
+                child: CustomPaint(
+                  painter: _SignaturePainter(points: _signaturePoints),
+                  child: Container(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _signe ? t.signatureSaved : t.traceSignatureAbove,
+                  style: AppTheme.sans(fontSize: 13, fontWeight: FontWeight.w500, color: _signe ? AppColors.success : AppColors.mutedForeground),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _signaturePoints.clear();
+                    _signe = false;
+                  }),
+                  child: Text(t.eraseButton),
+                ),
+              ],
+            ),
+          ],
         );
     }
   }
@@ -500,7 +574,7 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
       fit: StackFit.expand,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: Image.file(
             File(p.fichier.path),
             fit: BoxFit.cover,
@@ -510,7 +584,7 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
           Container(
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: const Center(
               child: SizedBox(
@@ -524,7 +598,7 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
           Container(
             decoration: BoxDecoration(
               color: AppColors.offline.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: const Center(
               child: Icon(Icons.cloud_off_rounded, color: Colors.white, size: 20),
@@ -533,8 +607,8 @@ class _RapportJournalierScreenState extends State<RapportJournalierScreen> {
         if (p.erreur != null)
           Container(
             decoration: BoxDecoration(
-              color: AppColors.statusDanger.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.destructive.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: const Center(
               child: Icon(Icons.error_outline, color: Colors.white, size: 20),
@@ -568,37 +642,13 @@ class DottedAddTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.orange, style: BorderStyle.solid),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AppColors.brand, width: 2),
         ),
-        child: const Icon(Icons.add_a_photo_outlined, color: AppColors.orange),
-      ),
-    );
-  }
-}
-
-class _StepWrapper extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final Widget child;
-
-  const _StepWrapper({required this.title, required this.subtitle, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(subtitle, style: const TextStyle(color: AppColors.orange, fontWeight: FontWeight.w600, fontSize: 12)),
-          const SizedBox(height: 4),
-          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 20),
-          child,
-        ],
+        child: Icon(LucideIcons.camera, color: AppColors.brand),
       ),
     );
   }
@@ -611,7 +661,7 @@ class _SignaturePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.navy
+      ..color = const Color(0xFF4F46E5)
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
     for (int i = 0; i < points.length - 1; i++) {

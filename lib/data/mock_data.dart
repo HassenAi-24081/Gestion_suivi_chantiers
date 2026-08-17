@@ -34,7 +34,7 @@ import 'session_service.dart';
 class ApiConfig {
   ApiConfig._();
 
-  static const String baseUrl = 'http://192.168.100.5:8081/api';
+  static const String baseUrl = 'http://192.168.100.82:8081/api';
 
   /// Access token JWT courant, de courte durée de vie — renseigné après
   /// [ApiService.login]/[ApiService.register], et renouvelé automatiquement
@@ -108,16 +108,23 @@ class ApiClient {
   static Future<bool>? _rafraichissementEnCours;
 
   static Future<http.Response> get(Uri url, {Map<String, String>? headers}) =>
-      _avecRafraichissement(() => http.get(url, headers: _headersAJour(headers)));
+      _avecRafraichissement(
+          () => http.get(url, headers: _headersAJour(headers)));
 
-  static Future<http.Response> post(Uri url, {Map<String, String>? headers, Object? body}) =>
-      _avecRafraichissement(() => http.post(url, headers: _headersAJour(headers), body: body));
+  static Future<http.Response> post(Uri url,
+          {Map<String, String>? headers, Object? body}) =>
+      _avecRafraichissement(
+          () => http.post(url, headers: _headersAJour(headers), body: body));
 
-  static Future<http.Response> put(Uri url, {Map<String, String>? headers, Object? body}) =>
-      _avecRafraichissement(() => http.put(url, headers: _headersAJour(headers), body: body));
+  static Future<http.Response> put(Uri url,
+          {Map<String, String>? headers, Object? body}) =>
+      _avecRafraichissement(
+          () => http.put(url, headers: _headersAJour(headers), body: body));
 
-  static Future<http.Response> patch(Uri url, {Map<String, String>? headers, Object? body}) =>
-      _avecRafraichissement(() => http.patch(url, headers: _headersAJour(headers), body: body));
+  static Future<http.Response> patch(Uri url,
+          {Map<String, String>? headers, Object? body}) =>
+      _avecRafraichissement(
+          () => http.patch(url, headers: _headersAJour(headers), body: body));
 
   /// Recalcule l'en-tête `Authorization` à partir du jeton COURANT à
   /// chaque exécution effective de la requête (donc aussi lors du rejeu
@@ -198,7 +205,8 @@ class ApiClient {
         return false;
       }
 
-      final body = json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final body =
+          json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       final nouvelAccessToken = body['accessToken'] as String?;
       final nouveauRefreshToken = body['refreshToken'] as String?;
       if (nouvelAccessToken == null || nouveauRefreshToken == null) {
@@ -256,7 +264,6 @@ class ApiService {
   /// sans que ce fichier n'ait besoin de connaître les écrans de l'UI.
   static void Function()? onSessionExpiree;
 
-
   // ---------------- Lecture avec repli sur le cache local (§10.1) ----------------
   //
   // ApiService joue ici le rôle de "Repository" du schéma de conception
@@ -282,7 +289,9 @@ class ApiService {
     try {
       final response = await requete();
       final corps = _decodeBody(response);
-      unawaited(LocalDb.instance.cacheSet(cle, json.encode(corps)).catchError((_) {}));
+      unawaited(LocalDb.instance
+          .cacheSet(cle, json.encode(corps))
+          .catchError((_) {}));
       return construire(corps);
     } catch (e) {
       if (!estErreurReseau(e)) rethrow;
@@ -320,7 +329,8 @@ class ApiService {
     final enAttente = await LocalDb.instance
         .enAttentePourChantier(dataType: dataType, chantierId: chantierId);
     final locaux = enAttente
-        .where((it) => it.action == QueueAction.create && it.displayJson != null)
+        .where(
+            (it) => it.action == QueueAction.create && it.displayJson != null)
         .map((it) => depuisDisplay({
               ...it.displayJson!,
               'statutSync': _statutSyncPourFile(it.status).name,
@@ -463,11 +473,11 @@ class ApiService {
     await SessionService.effacerSession();
   }
 
-  /// Étape 1 de l'écran « Mot de passe oublié » : demande l'envoi d'un
-  /// code à 6 chiffres à `email`. Répond toujours avec succès côté
-  /// serveur, que l'email corresponde ou non à un compte (voir
-  /// AuthController#motDePasseOublie), donc cette méthode ne renvoie rien
-  /// à interpréter : afficher un message de confirmation générique.
+  /// Étape 1/3 de l'écran « Mot de passe oublié » : demande l'envoi d'un
+  /// code à 6 chiffres à `email`. Lève désormais [ApiException] (404) si
+  /// l'adresse n'est associée à aucun compte — voir
+  /// AuthController#motDePasseOublie côté backend (§ vérification de
+  /// l'email avant tout envoi).
   static Future<void> demanderReinitialisationMotDePasse(String email) async {
     // Publique (voir login()) : appel direct, pas via [ApiClient].
     final response = await http.post(
@@ -478,10 +488,29 @@ class ApiService {
     _decodeBody(response);
   }
 
-  /// Étape 2 : code reçu + nouveau mot de passe.
-  static Future<void> reinitialiserMotDePasse({
+  /// Étape 2/3 : vérifie le code à 6 chiffres reçu par email. En cas de
+  /// succès, retourne un `resetToken` à courte durée de vie (10 min, usage
+  /// unique) que l'écran « Nouveau mot de passe » (étape 3) devra fournir
+  /// — ni l'email ni le code ne sont plus nécessaires après cette étape.
+  static Future<String> verifierCodeReinitialisation({
     required String email,
     required String code,
+  }) async {
+    // Publique (voir login()) : appel direct, pas via [ApiClient].
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/verifier-code-reinitialisation'),
+      headers: ApiConfig.headers,
+      body: json.encode({'email': email, 'code': code}),
+    );
+    final corps = _decodeBody(response) as Map<String, dynamic>;
+    return corps['resetToken'] as String;
+  }
+
+  /// Étape 3/3 : pose le nouveau mot de passe à partir du `resetToken`
+  /// obtenu à l'étape 2 — écran totalement indépendant de la saisie du
+  /// code (§ sécurité, séparation Vérification du code / Réinitialisation).
+  static Future<void> reinitialiserMotDePasse({
+    required String resetToken,
     required String nouveauMotDePasse,
   }) async {
     // Publique (voir login()) : appel direct, pas via [ApiClient].
@@ -489,8 +518,7 @@ class ApiService {
       Uri.parse('${ApiConfig.baseUrl}/auth/reinitialiser-mot-de-passe'),
       headers: ApiConfig.headers,
       body: json.encode({
-        'email': email,
-        'code': code,
+        'resetToken': resetToken,
         'nouveauMotDePasse': nouveauMotDePasse,
       }),
     );
@@ -556,7 +584,8 @@ class ApiService {
   }
 
   /// Réservé à l'interface d'administration Super Admin.
-  static Future<List<DemandeEntreprise>> fetchDemandesEntrepriseEnAttente() async {
+  static Future<List<DemandeEntreprise>>
+      fetchDemandesEntrepriseEnAttente() async {
     final response = await ApiClient.get(
       Uri.parse('${ApiConfig.baseUrl}/admin/demandes-entreprise/en-attente'),
       headers: ApiConfig.headers,
@@ -606,8 +635,9 @@ class ApiService {
           Uri.parse('${ApiConfig.baseUrl}/utilisateurs'),
           headers: ApiConfig.headers,
         ),
-        construire: (corps) =>
-            (corps as List).map((e) => Utilisateur.fromJson(e as Map<String, dynamic>)).toList(),
+        construire: (corps) => (corps as List)
+            .map((e) => Utilisateur.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   /// Annuaire en lecture seule de l'entreprise (mêmes données que
@@ -622,8 +652,9 @@ class ApiService {
           Uri.parse('${ApiConfig.baseUrl}/utilisateurs/equipe'),
           headers: ApiConfig.headers,
         ),
-        construire: (corps) =>
-            (corps as List).map((e) => Utilisateur.fromJson(e as Map<String, dynamic>)).toList(),
+        construire: (corps) => (corps as List)
+            .map((e) => Utilisateur.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   static Future<Utilisateur> fetchUtilisateurById(String id) async {
@@ -631,7 +662,9 @@ class ApiService {
       Uri.parse('${ApiConfig.baseUrl}/utilisateurs/$id'),
       headers: ApiConfig.headers,
     );
-    return UtilisateurDetail.fromJson(_decodeBody(response) as Map<String, dynamic>).utilisateur;
+    return UtilisateurDetail.fromJson(
+            _decodeBody(response) as Map<String, dynamic>)
+        .utilisateur;
   }
 
   /// Fiche détail d'un utilisateur (nom complet, email, téléphone, tâches
@@ -644,7 +677,8 @@ class ApiService {
       Uri.parse('${ApiConfig.baseUrl}/utilisateurs/$id'),
       headers: ApiConfig.headers,
     );
-    return UtilisateurDetail.fromJson(_decodeBody(response) as Map<String, dynamic>);
+    return UtilisateurDetail.fromJson(
+        _decodeBody(response) as Map<String, dynamic>);
   }
 
   /// Écran "Profil" : recharge la fiche de l'utilisateur connecté depuis le
@@ -659,7 +693,8 @@ class ApiService {
         Uri.parse('${ApiConfig.baseUrl}/utilisateurs/moi'),
         headers: ApiConfig.headers,
       ),
-      construire: (corps) => UtilisateurDetail.fromJson(corps as Map<String, dynamic>),
+      construire: (corps) =>
+          UtilisateurDetail.fromJson(corps as Map<String, dynamic>),
     );
     utilisateurCourant = detail.utilisateur;
     return detail;
@@ -697,8 +732,9 @@ class ApiService {
           Uri.parse('${ApiConfig.baseUrl}/chantiers'),
           headers: ApiConfig.headers,
         ),
-        construire: (corps) =>
-            (corps as List).map((e) => Chantier.fromJson(e as Map<String, dynamic>)).toList(),
+        construire: (corps) => (corps as List)
+            .map((e) => Chantier.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   static Future<Chantier> fetchChantierById(String id) => _avecReplisCache(
@@ -713,7 +749,8 @@ class ApiService {
   /// Avancement réel/théorique, budget consommé, indicateur de santé et
   /// courbes en S — calculés côté serveur (règles §12.1-12.3), remplace les
   /// anciennes méthodes synchrones `courbePlanifiee`/`courbeReelle`.
-  static Future<ChantierIndicateurs> fetchIndicateurs(String chantierId) => _avecReplisCache(
+  static Future<ChantierIndicateurs> fetchIndicateurs(String chantierId) =>
+      _avecReplisCache(
         cle: 'indicateurs:$chantierId',
         requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/indicateurs'),
@@ -739,7 +776,10 @@ class ApiService {
         return null;
       }
     }));
-    return {for (final r in resultats) if (r != null) r.chantierId: r};
+    return {
+      for (final r in resultats)
+        if (r != null) r.chantierId: r
+    };
   }
 
   static Future<Chantier> creerChantier(Chantier chantier,
@@ -767,14 +807,16 @@ class ApiService {
 
   // ---------------- Tâches ----------------
 
-  static Future<List<Tache>> fetchTachesDuChantier(String chantierId) => _avecReplisCache(
+  static Future<List<Tache>> fetchTachesDuChantier(String chantierId) =>
+      _avecReplisCache(
         cle: 'taches:$chantierId',
         requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/taches'),
           headers: ApiConfig.headers,
         ),
-        construire: (corps) =>
-            (corps as List).map((e) => Tache.fromJson(e as Map<String, dynamic>)).toList(),
+        construire: (corps) => (corps as List)
+            .map((e) => Tache.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   static Future<Tache> creerTache(Tache tache) async {
@@ -797,15 +839,17 @@ class ApiService {
 
   // ---------------- Rapports journaliers ----------------
 
-  static Future<List<RapportJournalier>> fetchRapportsDuChantier(String chantierId) async {
+  static Future<List<RapportJournalier>> fetchRapportsDuChantier(
+      String chantierId) async {
     final distants = await _avecReplisCache(
       cle: 'rapports:$chantierId',
       requete: () => ApiClient.get(
         Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/rapports'),
         headers: ApiConfig.headers,
       ),
-      construire: (corps) =>
-          (corps as List).map((e) => RapportJournalier.fromJson(e as Map<String, dynamic>)).toList(),
+      construire: (corps) => (corps as List)
+          .map((e) => RapportJournalier.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
     return _fusionnerCreationsLocales(
       distants: distants,
@@ -853,15 +897,17 @@ class ApiService {
 
   // ---------------- Photos ----------------
 
-  static Future<List<PhotoChantier>> fetchPhotosDuChantier(String chantierId) async {
+  static Future<List<PhotoChantier>> fetchPhotosDuChantier(
+      String chantierId) async {
     final distants = await _avecReplisCache(
       cle: 'photos:$chantierId',
       requete: () => ApiClient.get(
         Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/photos'),
         headers: ApiConfig.headers,
       ),
-      construire: (corps) =>
-          (corps as List).map((e) => PhotoChantier.fromJson(e as Map<String, dynamic>)).toList(),
+      construire: (corps) => (corps as List)
+          .map((e) => PhotoChantier.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
     return _fusionnerCreationsLocales(
       distants: distants,
@@ -887,23 +933,27 @@ class ApiService {
 
   // ---------------- Dépenses ----------------
 
-  static Future<List<Depense>> fetchDepensesDuChantier(String chantierId) => _avecReplisCache(
+  static Future<List<Depense>> fetchDepensesDuChantier(String chantierId) =>
+      _avecReplisCache(
         cle: 'depenses:$chantierId',
         requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/depenses'),
           headers: ApiConfig.headers,
         ),
-        construire: (corps) =>
-            (corps as List).map((e) => Depense.fromJson(e as Map<String, dynamic>)).toList(),
+        construire: (corps) => (corps as List)
+            .map((e) => Depense.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   /// Répartition par catégorie — dépenses validées uniquement (§12.3),
   /// calculée côté serveur.
-  static Future<Map<String, double>> fetchRepartitionParCategorie(String chantierId) =>
+  static Future<Map<String, double>> fetchRepartitionParCategorie(
+          String chantierId) =>
       _avecReplisCache(
         cle: 'repartition_depenses:$chantierId',
         requete: () => ApiClient.get(
-          Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/depenses/repartition'),
+          Uri.parse(
+              '${ApiConfig.baseUrl}/chantiers/$chantierId/depenses/repartition'),
           headers: ApiConfig.headers,
         ),
         construire: (corps) => (corps as Map<String, dynamic>)
@@ -921,14 +971,16 @@ class ApiService {
 
   // ---------------- Alertes ----------------
 
-  static Future<List<Alerte>> fetchAlertesDuChantier(String chantierId) => _avecReplisCache(
+  static Future<List<Alerte>> fetchAlertesDuChantier(String chantierId) =>
+      _avecReplisCache(
         cle: 'alertes_chantier:$chantierId',
         requete: () => ApiClient.get(
           Uri.parse('${ApiConfig.baseUrl}/chantiers/$chantierId/alertes'),
           headers: ApiConfig.headers,
         ),
-        construire: (corps) =>
-            (corps as List).map((e) => Alerte.fromJson(e as Map<String, dynamic>)).toList(),
+        construire: (corps) => (corps as List)
+            .map((e) => Alerte.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   static Future<List<Alerte>> fetchAlertesUtilisateur(
@@ -938,11 +990,13 @@ class ApiService {
       _avecReplisCache(
         cle: 'alertes_utilisateur:$utilisateurId:$nonLues',
         requete: () => ApiClient.get(
-          Uri.parse('${ApiConfig.baseUrl}/utilisateurs/$utilisateurId/alertes?nonLues=$nonLues'),
+          Uri.parse(
+              '${ApiConfig.baseUrl}/utilisateurs/$utilisateurId/alertes?nonLues=$nonLues'),
           headers: ApiConfig.headers,
         ),
-        construire: (corps) =>
-            (corps as List).map((e) => Alerte.fromJson(e as Map<String, dynamic>)).toList(),
+        construire: (corps) => (corps as List)
+            .map((e) => Alerte.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   static Future<Alerte> marquerAlerteLue(String id) async {

@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../models/chantier.dart';
 import '../theme/app_theme.dart';
+import 'app_progress_bar.dart';
 import 'status_badge.dart';
 
-/// Reproduit `.chantier-card` de la maquette : nom + ville, chip de statut,
-/// barre de progression colorée, ligne budget / date de fin.
-///
-/// L'indicateur de santé et l'avancement réel sont désormais calculés côté
-/// serveur (ChantierService, §12.1-12.3) — voir ApiService.fetchIndicateurs
-/// — et transmis par l'écran parent, qui les récupère une seule fois pour
-/// toute la liste plutôt que de refaire un appel réseau par carte. Tant que
-/// ces valeurs ne sont pas encore chargées, la carte affiche un état neutre.
+/// Chantier summary card — layout ported from the reference design's
+/// `ProjectCard` (name + location/status row, progress bar + percentage,
+/// budget/due-date footer). Health indicator and real progress are
+/// computed server-side (ChantierService, §12.1-12.3) and passed in by the
+/// parent screen, which fetches them once for the whole list rather than
+/// per-card. While not yet loaded, the card shows a neutral state.
 class ChantierCard extends StatelessWidget {
   final Chantier chantier;
   final Indicateur? indicateur;
@@ -29,89 +30,101 @@ class ChantierCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final indicateurAffiche = indicateur ?? Indicateur.ok;
-    final avancementAffiche = avancement ?? 0;
+    final avancementAffiche = (avancement ?? 0).round();
     final chargement = indicateur == null;
     final fmt = NumberFormat.currency(locale: 'fr_FR', symbol: 'MRU', decimalDigits: 0);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppColors.radiusLg),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          chantier.nom,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            height: 1.3,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on_outlined, size: 13, color: AppColors.textSecondary),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                chantier.adresse,
-                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        chantier.nom,
+                        style: AppTheme.display(fontSize: 17, color: AppColors.cardForeground, height: 1.1),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(LucideIcons.mapPin, size: 14, color: AppColors.mutedForeground),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              '${chantier.adresse} · ${chantier.statut.label}',
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.sans(fontSize: 13, color: AppColors.mutedForeground),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  chargement
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : StatusBadge(indicateur: indicateurAffiche),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppColors.radiusPill),
-                child: LinearProgressIndicator(
-                  value: (avancementAffiche / 100).clamp(0, 1),
-                  minHeight: 8,
-                  backgroundColor: AppColors.divider,
-                  valueColor: AlwaysStoppedAnimation(indicateurAffiche.color),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Budget ${fmt.format(chantier.budget)}',
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                const SizedBox(width: 12),
+                chargement
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : StatusBadge(indicateur: indicateurAffiche),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: AppProgressBar(
+                    value: avancementAffiche,
+                    barColor: indicateurAffiche.color,
                   ),
-                  Text(
-                    'Fin ${DateFormat('dd/MM/yyyy', 'fr_FR').format(chantier.dateFin)}',
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  '$avancementAffiche%',
+                  style: AppTheme.display(fontSize: 14, color: AppColors.cardForeground),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(LucideIcons.wallet, size: 16, color: AppColors.mutedForeground),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    fmt.format(chantier.budget),
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.sans(fontSize: 13, color: AppColors.mutedForeground),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+                const SizedBox(width: 16),
+                Icon(LucideIcons.calendarDays, size: 16, color: AppColors.mutedForeground),
+                const SizedBox(width: 6),
+                Text(
+                  DateFormat('dd/MM/yyyy', 'fr_FR').format(chantier.dateFin),
+                  style: AppTheme.sans(fontSize: 13, color: AppColors.mutedForeground),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

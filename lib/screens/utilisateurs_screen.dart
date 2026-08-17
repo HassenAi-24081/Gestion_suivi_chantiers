@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:suivi_chantiers/models/utilisateur.dart';
 import '../data/mock_data.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_form.dart';
+import '../widgets/screen_header.dart';
 import 'auth/add_user.dart';
 import 'user_detail_screen.dart';
 
@@ -9,6 +13,9 @@ import 'user_detail_screen.dart';
 /// tous chantiers confondus. Auparavant seul un onglet "Équipe" existait
 /// dans le détail d'un chantier (liste filtrée). Cet écran donne la vue
 /// globale, avec recherche, pensée pour les rôles direction/conducteur.
+///
+/// Pas de badge "actif/hors ligne" comme dans la maquette de référence :
+/// le modèle Utilisateur ne suit pas de statut de présence en temps réel.
 class UtilisateursScreen extends StatefulWidget {
   const UtilisateursScreen({super.key});
 
@@ -45,7 +52,7 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Impossible de charger les utilisateurs.';
+        _erreur = e is ApiException ? e.message : AppLocalizations.of(context).loadUsersError;
         _chargement = false;
       });
     }
@@ -59,6 +66,7 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final tous = _tous;
     final utilisateurs = _query.isEmpty
         ? tous
@@ -69,118 +77,133 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
             .toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Utilisateurs'),
-      ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.orange,
-        tooltip: 'Ajouter un utilisateur',
-        onPressed: () async {
-          final cree = await Navigator.of(context).push<bool>(
-            MaterialPageRoute(builder: (_) => const AddUserScreen()),
-          );
-          if (cree == true) _charger();
-        },
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${tous.length} membres · BTP Mauritanie SA',
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _searchController,
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: const InputDecoration(
-                    hintText: 'Rechercher un utilisateur…',
-                    prefixIcon: Icon(Icons.search_rounded),
-                  ),
-                ),
-              ],
-            ),
+      backgroundColor: AppColors.canvas,
+      appBar: ScreenHeader(
+        title: t.usersTitle,
+        action: GestureDetector(
+          onTap: () async {
+            final cree = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(builder: (_) => const AddUserScreen()),
+            );
+            if (cree == true) _charger();
+          },
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+            child: Icon(LucideIcons.plus, size: 20, color: AppColors.primaryForeground),
           ),
-          Expanded(
-            child: _chargement
-                ? const Center(child: CircularProgressIndicator())
-                : _erreur != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
-                              const SizedBox(height: 16),
-                              ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
-                            ],
-                          ),
-                        ),
-                      )
-                    : utilisateurs.isEmpty
-                        ? const Center(child: Text('Aucun utilisateur trouvé.'))
-                        : RefreshIndicator(
-                            onRefresh: _charger,
-                            child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: utilisateurs.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) {
-                      final u = utilisateurs[i];
-                      return Card(
-                        child: ListTile(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => UserDetailScreen(utilisateurId: u.id)),
-                          ),
-                          contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          leading: CircleAvatar(
-                            radius: 20,
-                            backgroundColor: AppColors.navy,
-                            child: Text(
-                              u.initiales,
-                              style: const TextStyle(
-                                  color: Colors.white, fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              color: AppColors.background,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t.memberCountLabel('${tous.length}'),
+                      style: AppTheme.sans(fontSize: 13.5, color: AppColors.mutedForeground)),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (v) => setState(() => _query = v),
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: appFieldDecoration(placeholder: t.searchUserHint).copyWith(
+                      prefixIcon: Icon(LucideIcons.search, size: 18, color: AppColors.mutedForeground),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: _chargement
+                  ? const Center(child: CircularProgressIndicator())
+                  : _erreur != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_erreur!, textAlign: TextAlign.center, style: AppTheme.sans(color: AppColors.mutedForeground)),
+                                const SizedBox(height: 16),
+                                ElevatedButton(onPressed: _charger, child: Text(t.retry)),
+                              ],
                             ),
                           ),
-                          title: Text(u.nomComplet,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                          subtitle: Row(
-                            children: [
-                              Flexible(
-                                child: Text(u.role.label,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12.5)),
+                        )
+                      : utilisateurs.isEmpty
+                          ? Center(child: Text(t.noUserFound, style: AppTheme.sans(color: AppColors.mutedForeground)))
+                          : RefreshIndicator(
+                              onRefresh: _charger,
+                              child: ListView.separated(
+                                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                                itemCount: utilisateurs.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                itemBuilder: (context, i) {
+                                  final u = utilisateurs[i];
+                                  return InkWell(
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(builder: (_) => UserDetailScreen(utilisateurId: u.id)),
+                                    ),
+                                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.card,
+                                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                                        border: Border.all(color: AppColors.border),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 44,
+                                            height: 44,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(color: AppColors.muted, shape: BoxShape.circle),
+                                            child: Text(u.initiales, style: AppTheme.sans(fontSize: 14, fontWeight: FontWeight.w600)),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(u.nomComplet, overflow: TextOverflow.ellipsis, style: AppTheme.sans(fontSize: 14, fontWeight: FontWeight.w600)),
+                                                const SizedBox(height: 2),
+                                                Row(
+                                                  children: [
+                                                    Flexible(
+                                                      child: Text(u.role.label, overflow: TextOverflow.ellipsis, style: AppTheme.sans(fontSize: 12, color: AppColors.mutedForeground)),
+                                                    ),
+                                                    if (u.telephone.isNotEmpty) ...[
+                                                      Text(' · ', style: AppTheme.sans(fontSize: 12, color: AppColors.mutedForeground)),
+                                                      Icon(LucideIcons.phone, size: 11, color: AppColors.mutedForeground),
+                                                      const SizedBox(width: 3),
+                                                      Flexible(
+                                                        child: Text(u.telephone, overflow: TextOverflow.ellipsis, style: AppTheme.sans(fontSize: 12, color: AppColors.mutedForeground)),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Icon(LucideIcons.chevronRight, size: 16, color: AppColors.mutedForeground),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
-                              if (u.telephone.isNotEmpty) ...[
-                                const Text(' · ', style: TextStyle(fontSize: 12.5)),
-                                const Icon(Icons.phone_outlined,
-                                    size: 12, color: AppColors.textSecondary),
-                                const SizedBox(width: 3),
-                                Flexible(
-                                  child: Text(u.telephone,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 12.5, color: AppColors.textSecondary)),
-                                ),
-                              ],
-                            ],
-                          ),
-                          trailing: const Icon(Icons.chevron_right_rounded,
-                              size: 20, color: AppColors.textSecondary),
-                        ),
-                      );
-                    },
-                  ),
-                          ),
-          ),
-        ],
+                            ),
+            ),
+          ],
+        ),
       ),
     );
   }

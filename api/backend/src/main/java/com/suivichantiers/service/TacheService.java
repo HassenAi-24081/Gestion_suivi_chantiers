@@ -145,6 +145,12 @@ public class TacheService {
                         "Un Admin Entreprise ne peut pas être désigné responsable d'une tâche.");
             }
             t.setResponsable(responsable);
+            // Affecter automatiquement le responsable à l'équipe du chantier :
+            // un utilisateur à qui l'on confie une tâche doit apparaître dans
+            // l'onglet Équipe sans étape manuelle supplémentaire. Idempotent
+            // (Set) et sans effet sur le conducteur, qui reste un champ à
+            // part (voir Chantier#conducteur).
+            ajouterAEquipeSiAbsent(chantier, responsable);
         } else {
             t.setResponsable(null);
         }
@@ -159,6 +165,19 @@ public class TacheService {
                 deps.add(dep);
             }
             t.setDependances(deps);
+        }
+    }
+
+    /**
+     * Ajoute {@code utilisateur} à {@link Chantier#getEquipe()} s'il n'y
+     * est pas déjà, et persiste le chantier le cas échéant. Appelé quand
+     * une tâche se voit assigner un responsable — voir appliquerRequest.
+     * Ne fait rien pour un utilisateur déjà membre (évite un UPDATE
+     * inutile sur la table de jointure chantier_affectation).
+     */
+    private void ajouterAEquipeSiAbsent(Chantier chantier, Utilisateur utilisateur) {
+        if (chantier.getEquipe().add(utilisateur)) {
+            chantierRepository.save(chantier);
         }
     }
 

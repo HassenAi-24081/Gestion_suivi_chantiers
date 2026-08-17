@@ -3,7 +3,6 @@
 *.log
 *.pyc
 *.swp
-.vscode/launch.json
 .DS_Store
 .atom/
 .build/
@@ -31,6 +30,7 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+/android/
 /build/
 /coverage/
 

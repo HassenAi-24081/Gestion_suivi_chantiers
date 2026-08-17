@@ -16,6 +16,8 @@ public record ChantierDto(
         double budget,
         String statut,
         double seuilAlerteBudget,
-        double toleranceRetard
+        double toleranceRetard,
+        String conducteurId,
+        String conducteurNom
 ) {
 }

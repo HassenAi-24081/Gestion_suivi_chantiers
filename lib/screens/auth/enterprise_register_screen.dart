@@ -1,14 +1,19 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-// import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../data/mock_data.dart';
 import '../../data/storage_service.dart';
+import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_form.dart';
+import '../../widgets/screen_header.dart';
 
-/// Inscription d'une entreprise sur la plateforme, avec dépôt du document
-/// prouvant que la personne qui crée le compte y est autorisée. La demande
-/// créée reste EN_ATTENTE jusqu'à approbation par un Super Admin (voir
-/// AdminEntrepriseQueueScreen, côté interface d'administration).
+/// Inscription d'une entreprise sur la plateforme — c'est l'équivalent
+/// « créer un compte » de build-track (pas d'auto-inscription individuelle
+/// comme dans la maquette de référence : ici on inscrit une entreprise,
+/// avec dépôt du document prouvant que la personne qui crée le compte y
+/// est autorisée). La demande créée reste EN_ATTENTE jusqu'à approbation
+/// par un Super Admin (voir AdminEntrepriseQueueScreen).
 ///
 /// À l'approbation, le backend crée l'Entreprise et un compte
 /// ADMIN_ENTREPRISE pour le responsable désigné ici, et lui envoie ses
@@ -60,9 +65,9 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Impossible d'ouvrir le sélecteur de fichiers."),
-          backgroundColor: AppColors.statusDanger,
+        SnackBar(
+          content: Text(AppLocalizations.of(context).documentPickerError),
+          backgroundColor: AppColors.destructive,
         ),
       );
     }
@@ -72,10 +77,9 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (_document == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text("Veuillez joindre le document justificatif d'autorisation."),
-          backgroundColor: AppColors.statusDanger,
+        SnackBar(
+          content: Text(AppLocalizations.of(context).documentRequiredError),
+          backgroundColor: AppColors.destructive,
         ),
       );
       return;
@@ -98,15 +102,15 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
         documentJustificatifNom: televerse.nomFichier,
       );
       if (!mounted) return;
+      final t = AppLocalizations.of(context);
       showDialog(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('Demande envoyée'),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
+          title: Text(t.requestSentTitle, style: AppTheme.display(fontSize: 18)),
           content: Text(
-            "Votre demande a été soumise et est en attente d'approbation par un administrateur.\n\n"
-            "N° de demande : ${demande.id}\n\n"
-            "Une fois approuvée, les identifiants de connexion du compte administrateur "
-            "(${demande.responsableEmail}) seront envoyés par e-mail.",
+            t.requestSentBody(demande.id, demande.responsableEmail),
+            style: AppTheme.sans(fontSize: 14, color: AppColors.mutedForeground, height: 1.4),
           ),
           actions: [
             TextButton(
@@ -114,7 +118,7 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
                 Navigator.of(context).pop();
                 Navigator.of(context).pop();
               },
-              child: const Text('Compris'),
+              child: Text(t.understoodButton),
             ),
           ],
         ),
@@ -122,211 +126,192 @@ class _EnterpriseRegisterScreenState extends State<EnterpriseRegisterScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(e.message), backgroundColor: AppColors.statusDanger),
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.destructive),
       );
-    } catch (e, stackTrace) {
-      // debugPrint('================ ERROR ================');
-      // print(Supabase.instance.client.auth.currentUser);
-      // debugPrint(e.toString());
-      // debugPrintStack(stackTrace: stackTrace);
-
+    } catch (e) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: AppColors.statusDanger,
-        ),
+        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.destructive),
       );
     } finally {
       if (mounted) setState(() => _chargement = false);
     }
   }
 
+  InputDecoration _decoration(IconData icon) =>
+      appFieldDecoration().copyWith(prefixIcon: Icon(icon, size: 20, color: AppColors.mutedForeground));
+
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Inscrire une entreprise')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Renseignez les informations de votre entreprise. Un document prouvant '
-                'que vous êtes autorisé(e) à créer ce compte sera vérifié par un '
-                'administrateur avant activation.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 24),
-              _fieldLabel("Nom de l'entreprise"),
-              TextFormField(
-                controller: _nomController,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.apartment_outlined, size: 20)),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Veuillez saisir le nom'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Adresse'),
-              TextFormField(
-                controller: _adresseController,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.place_outlined, size: 20)),
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Téléphone'),
-              TextFormField(
-                controller: _telephoneController,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.phone_outlined, size: 20)),
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('E-mail de contact'),
-              TextFormField(
-                controller: _contactEmailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.mail_outline_rounded, size: 20)),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return "Veuillez saisir l'e-mail de contact";
-                  }
-                  if (!v.contains('@')) return 'E-mail invalide';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 28),
-              const Divider(),
-              const SizedBox(height: 12),
-              const Text(
-                'Responsable du compte',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                "Cette personne recevra par e-mail les identifiants du compte "
-                'administrateur de votre entreprise une fois la demande approuvée.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Nom du responsable'),
-              TextFormField(
-                controller: _responsableNomController,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.badge_outlined, size: 20)),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Veuillez saisir le nom du responsable'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Prénom du responsable'),
-              TextFormField(
-                controller: _responsablePrenomController,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.badge_outlined, size: 20)),
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('Numéro du responsable'),
-              TextFormField(
-                controller: _responsableNumeroController,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.phone_iphone_outlined, size: 20)),
-              ),
-              const SizedBox(height: 16),
-              _fieldLabel('E-mail du responsable (identifiant de connexion)'),
-              TextFormField(
-                controller: _responsableEmailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.alternate_email_rounded, size: 20)),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return "Veuillez saisir l'e-mail du responsable";
-                  }
-                  if (!v.contains('@')) return 'E-mail invalide';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              _fieldLabel("Document justificatif d'autorisation"),
-              InkWell(
-                onTap: _choisirDocument,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _document == null
-                          ? AppColors.divider
-                          : AppColors.statusOk,
-                    ),
+      backgroundColor: AppColors.background,
+      appBar: ScreenHeader(title: t.registerScreenTitle),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.registerIntro,
+                  style: AppTheme.sans(fontSize: 14, color: AppColors.mutedForeground, height: 1.4),
+                ),
+                const SizedBox(height: 32),
+                AppField(
+                  label: t.enterpriseName,
+                  child: TextFormField(
+                    controller: _nomController,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(LucideIcons.building2),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? t.nameRequired : null,
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _document == null
-                            ? Icons.upload_file_outlined
-                            : Icons.check_circle_outline,
-                        color: _document == null
-                            ? AppColors.textSecondary
-                            : AppColors.statusOk,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _document?.name ??
-                              'PDF ou image — cliquez pour joindre',
-                          style: const TextStyle(
-                              fontSize: 13.5, color: AppColors.textPrimary),
-                          overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.addressLabel,
+                  child: TextFormField(
+                    controller: _adresseController,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(LucideIcons.mapPin),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.phoneLabel,
+                  child: TextFormField(
+                    controller: _telephoneController,
+                    keyboardType: TextInputType.phone,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(LucideIcons.phone),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.contactEmailLabel,
+                  child: TextFormField(
+                    controller: _contactEmailController,
+                    keyboardType: TextInputType.emailAddress,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(LucideIcons.mail),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return t.contactEmailRequired;
+                      if (!v.contains('@')) return t.invalidEmail;
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Divider(color: AppColors.border, height: 1),
+                const SizedBox(height: 20),
+                Text(t.accountManagerTitle, style: AppTheme.display(fontSize: 17)),
+                const SizedBox(height: 4),
+                Text(
+                  t.accountManagerDesc,
+                  style: AppTheme.sans(fontSize: 13, color: AppColors.mutedForeground, height: 1.4),
+                ),
+                const SizedBox(height: 20),
+                AppField(
+                  label: t.managerNameLabel,
+                  child: TextFormField(
+                    controller: _responsableNomController,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(LucideIcons.idCard),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? t.managerNameRequired : null,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.managerFirstNameLabel,
+                  child: TextFormField(
+                    controller: _responsablePrenomController,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(LucideIcons.idCard),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.managerPhoneLabel,
+                  child: TextFormField(
+                    controller: _responsableNumeroController,
+                    keyboardType: TextInputType.phone,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(LucideIcons.smartphone),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppField(
+                  label: t.managerEmailLabel,
+                  child: TextFormField(
+                    controller: _responsableEmailController,
+                    keyboardType: TextInputType.emailAddress,
+                    style: AppTheme.sans(fontSize: 14),
+                    decoration: _decoration(LucideIcons.atSign),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return t.managerEmailRequired;
+                      if (!v.contains('@')) return t.invalidEmail;
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                AppField(
+                  label: t.authDocumentLabel,
+                  child: InkWell(
+                    onTap: _choisirDocument,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.secondary,
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                        border: Border.all(
+                          color: _document == null ? AppColors.border : AppColors.success,
                         ),
                       ),
-                    ],
+                      child: Row(
+                        children: [
+                          Icon(
+                            _document == null ? LucideIcons.upload : LucideIcons.circleCheck,
+                            size: 20,
+                            color: _document == null ? AppColors.mutedForeground : AppColors.success,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _document?.name ?? t.documentPlaceholder,
+                              style: AppTheme.sans(fontSize: 13.5, color: AppColors.foreground),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _chargement ? null : _soumettre,
-                  child: _chargement
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2.4, color: Colors.white),
-                        )
-                      : const Text("Soumettre l'inscription"),
+                const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _chargement ? null : _soumettre,
+                    child: _chargement
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                          )
+                        : Text(t.submitRegistrationButton),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-            ],
+                const SizedBox(height: 12),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-
-  Widget _fieldLabel(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6, left: 2),
-        child: Text(
-          text.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary,
-            letterSpacing: 0.3,
-          ),
-        ),
-      );
 }

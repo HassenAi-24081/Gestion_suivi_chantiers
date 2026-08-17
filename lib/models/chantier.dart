@@ -24,6 +24,14 @@ class Chantier {
   /// alerte — règle de gestion §12.2 (évite les fausses alertes).
   final double toleranceRetard;
 
+  /// Conducteur de travaux responsable du chantier — champ obligatoire à
+  /// la création (voir écran CreerChantierScreen), miroir de
+  /// Chantier#conducteur côté backend. Détermine notamment les chantiers
+  /// visibles par un utilisateur de rôle conducteur (filtrage appliqué
+  /// côté serveur, voir ChantierService#listerTous).
+  final String conducteurId;
+  final String? conducteurNom;
+
   const Chantier({
     required this.id,
     required this.nom,
@@ -37,6 +45,8 @@ class Chantier {
     required this.statut,
     this.seuilAlerteBudget = 0.80,
     this.toleranceRetard = 5,
+    this.conducteurId = '',
+    this.conducteurNom,
   });
 
   factory Chantier.fromJson(Map<String, dynamic> json) {
@@ -53,6 +63,8 @@ class Chantier {
       statut: ChantierStatut.values.byName(json['statut'] as String),
       seuilAlerteBudget: (json['seuilAlerteBudget'] as num?)?.toDouble() ?? 0.80,
       toleranceRetard: (json['toleranceRetard'] as num?)?.toDouble() ?? 5,
+      conducteurId: json['conducteurId'] as String? ?? '',
+      conducteurNom: json['conducteurNom'] as String?,
     );
   }
 
@@ -68,6 +80,7 @@ class Chantier {
         'statut': statut.name,
         'seuilAlerteBudget': seuilAlerteBudget,
         'toleranceRetard': toleranceRetard,
+        'conducteurId': conducteurId,
         if (equipeIds != null) 'equipeIds': equipeIds,
       };
 }

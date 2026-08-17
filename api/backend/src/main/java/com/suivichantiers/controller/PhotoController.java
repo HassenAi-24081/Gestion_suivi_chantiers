@@ -26,7 +26,7 @@ public class PhotoController {
     @PreAuthorize("hasAuthority('CHANTIERS_CONSULTER')")
     @GetMapping("/chantiers/{chantierId}/photos")
     public List<PhotoDto> listerParChantier(@PathVariable Long chantierId,
-                                             @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+            @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return photoService.listerParChantier(chantierId, utilisateur);
     }
 
@@ -39,21 +39,21 @@ public class PhotoController {
     @PreAuthorize("hasAuthority('PHOTOS_GERER')")
     @PostMapping("/photos")
     public ResponseEntity<PhotoDto> creer(@Valid @RequestBody PhotoRequest request,
-                                           @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+            @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return ResponseEntity.status(HttpStatus.CREATED).body(photoService.creer(request, utilisateur));
     }
 
     @PreAuthorize("hasAuthority('PHOTOS_GERER')")
     @PutMapping("/photos/{id}")
     public PhotoDto mettreAJour(@PathVariable Long id, @Valid @RequestBody PhotoRequest request,
-                                 @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+            @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return photoService.mettreAJour(id, request, utilisateur);
     }
 
     @PreAuthorize("hasAuthority('PHOTOS_GERER')")
     @DeleteMapping("/photos/{id}")
     public ResponseEntity<Void> supprimer(@PathVariable Long id,
-                                           @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+            @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         photoService.supprimer(id, utilisateur);
         return ResponseEntity.noContent().build();
     }

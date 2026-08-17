@@ -27,6 +27,13 @@ public record ChantierRequest(
         @NotNull LocalDate dateFin,
         @NotNull @PositiveOrZero Double budget,
         String statut,
+        /**
+         * Conducteur de travaux responsable du chantier — obligatoire à la
+         * création comme à la mise à jour (voir Chantier#conducteur). Doit
+         * référencer un utilisateur de rôle CONDUCTEUR appartenant à la
+         * même entreprise que le chantier (voir ChantierService).
+         */
+        @NotBlank String conducteurId,
         Double seuilAlerteBudget,
         Double toleranceRetard,
         List<String> equipeIds

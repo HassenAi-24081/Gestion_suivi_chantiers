@@ -67,19 +67,19 @@ class _GanttChartState extends State<GanttChart> {
         .map((t) => t.dateFin)
         .reduce((a, b) => a.isAfter(b) ? a : b);
     final totalDays = end.difference(start).inDays + 1;
-    const rowHeight = 52.0;
-    const labelWidth = 140.0;
+    final rowHeight = 52.0;
+    final labelWidth = 140.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Row(
             children: [
               Icon(Icons.pinch_outlined,
                   size: 14, color: AppColors.textSecondary),
-              SizedBox(width: 6),
+              const SizedBox(width: 6),
               Text('Pincez pour zoomer',
                   style:
                       TextStyle(fontSize: 12, color: AppColors.textSecondary)),

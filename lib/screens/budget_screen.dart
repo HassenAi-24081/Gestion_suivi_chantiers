@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../data/mock_data.dart';
+import '../l10n/app_localizations.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
 import '../models/depense.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_progress_bar.dart';
 
 class BudgetScreen extends StatefulWidget {
   final String chantierId;
@@ -57,7 +60,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
       if (!mounted) return;
       setState(() {
         _erreur =
-            e is ApiException ? e.message : 'Impossible de charger le budget.';
+            e is ApiException ? e.message : AppLocalizations.of(context).loadBudgetError;
         _chargement = false;
       });
     }
@@ -65,6 +68,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     Widget content;
 
     if (_chargement) {
@@ -76,12 +80,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_erreur ?? 'Budget indisponible.',
+              Text(_erreur ?? t.budgetUnavailable,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textSecondary)),
+                  style: AppTheme.sans(color: AppColors.mutedForeground)),
               const SizedBox(height: 16),
-              ElevatedButton(
-                  onPressed: _charger, child: const Text('Réessayer')),
+              ElevatedButton(onPressed: _charger, child: Text(t.retry)),
             ],
           ),
         ),
@@ -90,190 +93,167 @@ class _BudgetScreenState extends State<BudgetScreen> {
       final chantier = _chantier!;
       final indicateurs = _indicateurs!;
       final repartition = _repartition;
+      final langCode = Localizations.localeOf(context).languageCode;
       final fmt = NumberFormat.currency(
-          locale: 'fr_FR', symbol: 'MRU', decimalDigits: 0);
+          locale: langCode == 'ar' ? 'ar' : (langCode == 'en' ? 'en_US' : 'fr_FR'),
+          symbol: 'MRU',
+          decimalDigits: 0);
 
       final budgetRealise = indicateurs.budgetRealise;
       final ecart = budgetRealise - chantier.budget;
       final tauxConsommation = indicateurs.tauxConsommationBudget;
+      final pctConsomme = (tauxConsommation * 100).round();
       final seuilDepasse = tauxConsommation > chantier.seuilAlerteBudget;
 
       content = RefreshIndicator(
         onRefresh: _charger,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           children: [
-            if (seuilDepasse)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(gradient: AppColors.brandGradient, borderRadius: BorderRadius.circular(AppRadius.xxxl)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t.actualBudgetLabel.toUpperCase(),
+                      style: AppTheme.sans(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.7), letterSpacing: 1.2)),
+                  const SizedBox(height: 8),
+                  Text(fmt.format(budgetRealise),
+                      style: AppTheme.display(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white, height: 1.0)),
+                  const SizedBox(height: 4),
+                  Text('${t.plannedBudgetLabel}: ${fmt.format(chantier.budget)}',
+                      style: AppTheme.sans(fontSize: 14, color: Colors.white.withValues(alpha: 0.75))),
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      height: 8,
+                      color: Colors.white.withValues(alpha: 0.25),
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: (tauxConsommation).clamp(0, 1),
+                        child: Container(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('$pctConsomme% ${t.actualBudgetLabel.toLowerCase()}',
+                      style: AppTheme.sans(fontSize: 14, color: Colors.white.withValues(alpha: 0.85))),
+                ],
+              ),
+            ),
+            if (seuilDepasse) ...[
+              const SizedBox(height: 16),
               Container(
-                margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.statusDanger.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                      color: AppColors.statusDanger.withValues(alpha: 0.3)),
+                  color: AppColors.destructiveMuted,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.destructive.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.warning_amber_rounded,
-                        color: AppColors.statusDanger),
+                    Icon(LucideIcons.triangleAlert, color: AppColors.destructive, size: 18),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Seuil d\'alerte budgétaire dépassé (>${(chantier.seuilAlerteBudget * 100).toStringAsFixed(0)}% du budget prévu consommé).',
-                        style: const TextStyle(
-                            color: AppColors.statusDanger,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600),
+                        t.alertThresholdExceededMessage((chantier.seuilAlerteBudget * 100).toStringAsFixed(0)),
+                        style: AppTheme.sans(color: AppColors.destructive, fontSize: 12.5, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
                 ),
               ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Prévu vs réalisé',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15)),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Le réalisé ne compte que les dépenses validées.',
-                      style: TextStyle(
-                          fontSize: 11.5, color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(height: 16),
-                    _budgetBar('Budget prévu', chantier.budget, chantier.budget,
-                        AppColors.navy, fmt),
-                    const SizedBox(height: 12),
-                    _budgetBar(
-                      'Budget réalisé',
-                      budgetRealise,
-                      chantier.budget,
-                      ecart > 0 ? AppColors.statusDanger : AppColors.orange,
-                      fmt,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Écart',
-                            style: TextStyle(
-                                color: AppColors.textSecondary, fontSize: 12)),
-                        Text(
-                          '${ecart > 0 ? '+' : ''}${fmt.format(ecart)}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: ecart > 0
-                                ? AppColors.statusDanger
-                                : AppColors.statusOk,
-                          ),
+                        Row(
+                          children: [
+                            Icon(ecart > 0 ? LucideIcons.trendingUp : LucideIcons.trendingDown,
+                                size: 16, color: ecart > 0 ? AppColors.destructive : AppColors.success),
+                            const SizedBox(width: 6),
+                            Text(t.gapLabel,
+                                style: AppTheme.sans(fontSize: 12, fontWeight: FontWeight.w600, color: ecart > 0 ? AppColors.destructive : AppColors.success)),
+                          ],
                         ),
+                        const SizedBox(height: 8),
+                        Text('${ecart > 0 ? '+' : ''}${fmt.format(ecart)}',
+                            style: AppTheme.display(fontSize: 17, fontWeight: FontWeight.w700)),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Répartition par catégorie',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15)),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$_depensesEnAttente dépense(s) en attente de validation, non comptabilisée(s) ci-dessous.',
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.textSecondary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(LucideIcons.clock, size: 16, color: AppColors.warning),
+                            const SizedBox(width: 6),
+                            Text(t.pendingDataLabel, style: AppTheme.sans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.warning)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text('$_depensesEnAttente', style: AppTheme.display(fontSize: 17, fontWeight: FontWeight.w700)),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    if (repartition.isEmpty)
-                      const Text('Aucune dépense validée pour le moment.',
-                          style: TextStyle(
-                              color: AppColors.textSecondary, fontSize: 13))
-                    else
-                      ...repartition.entries.map((e) =>
-                          _categorieRow(e.key, e.value, budgetRealise, fmt)),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
+            const SizedBox(height: 24),
+            Text(t.breakdownByCategoryTitle.toUpperCase(),
+                style: AppTheme.sans(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mutedForeground, letterSpacing: 1.0)),
+            const SizedBox(height: 12),
+            if (repartition.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(t.noValidatedExpenseYet, style: AppTheme.sans(color: AppColors.mutedForeground, fontSize: 13)),
+              )
+            else
+              for (final e in repartition.entries) _categorieRow(e.key, e.value, budgetRealise, fmt),
           ],
         ),
       );
     }
 
     if (widget.embedded) return content;
-    return Scaffold(appBar: AppBar(title: const Text('Budget')), body: content);
+    return Scaffold(backgroundColor: AppColors.canvas, appBar: AppBar(title: Text(t.budgetTabLabel)), body: content);
   }
 
-  Widget _budgetBar(
-      String label, double value, double max, Color color, NumberFormat fmt) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 13, color: AppColors.textSecondary)),
-            Text(fmt.format(value),
-                style:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: max == 0 ? 0 : (value / max).clamp(0, 1),
-            minHeight: 10,
-            backgroundColor: AppColors.divider,
-            valueColor: AlwaysStoppedAnimation(color),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _categorieRow(
-      String categorie, double montant, double total, NumberFormat fmt) {
-    final pct = total == 0 ? 0.0 : montant / total;
+  Widget _categorieRow(String categorie, double montant, double total, NumberFormat fmt) {
+    final pct = total == 0 ? 0 : ((montant / total) * 100).round();
+    final depasse = pct > 90;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(categorie,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
-              Text(fmt.format(montant),
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
+              Text(categorie, style: AppTheme.sans(fontSize: 14, fontWeight: FontWeight.w600)),
+              Text('$pct%', style: AppTheme.sans(fontSize: 12, color: AppColors.mutedForeground)),
             ],
           ),
+          const SizedBox(height: 8),
+          AppProgressBar(value: pct, barColor: depasse ? AppColors.warning : AppColors.brand),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: pct.clamp(0, 1),
-              minHeight: 6,
-              backgroundColor: AppColors.divider,
-              valueColor: const AlwaysStoppedAnimation(AppColors.orange),
-            ),
-          ),
+          Text(fmt.format(montant), style: AppTheme.sans(fontSize: 12, color: AppColors.mutedForeground)),
         ],
       ),
     );

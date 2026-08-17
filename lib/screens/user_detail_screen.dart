@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:suivi_chantiers/models/utilisateur.dart';
 import '../data/mock_data.dart';
+import '../l10n/app_localizations.dart';
 import '../models/entreprise.dart';
 import '../models/tache.dart';
 import '../models/utilisateur_detail.dart';
 import '../theme/app_theme.dart';
+import '../widgets/screen_header.dart';
+import '../widgets/settings_rows.dart';
 
 /// Écran "Fiche utilisateur" — ouvert depuis la page Utilisateurs (Admin
 /// Entreprise) en tapant sur un membre de l'équipe. Affiche nom complet,
@@ -13,6 +16,9 @@ import '../theme/app_theme.dart';
 /// (le backend n'autorise cette lecture qu'à l'Admin Entreprise de la même
 /// entreprise que la cible, ou au Super Admin — voir
 /// UtilisateurService#verifierAccesLecture côté serveur).
+///
+/// Pas de bouton "Message" comme dans la maquette de référence : il
+/// n'existe pas de messagerie interne côté backend.
 class UserDetailScreen extends StatefulWidget {
   final String utilisateurId;
 
@@ -62,189 +68,226 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Impossible de charger la fiche utilisateur.';
+        _erreur = e is ApiException ? e.message : AppLocalizations.of(context).loadUserSheetError;
         _chargement = false;
       });
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(_detail?.utilisateur.nomComplet ?? 'Fiche utilisateur')),
-      body: _chargement
-          ? const Center(child: CircularProgressIndicator())
-          : _erreur != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
-                        const SizedBox(height: 16),
-                        ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
-                      ],
-                    ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _charger,
-                  child: ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      Center(
-                        child: Column(
-                          children: [
-                            CircleAvatar(
-                              radius: 40,
-                              backgroundColor: AppColors.navy,
-                              child: Text(
-                                _detail!.utilisateur.initiales,
-                                style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Text(_detail!.utilisateur.nomComplet,
-                                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.orangeLight,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                _detail!.utilisateur.role.label,
-                                style: const TextStyle(
-                                    color: AppColors.orange, fontWeight: FontWeight.w600, fontSize: 12.5),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Column(
-                            children: [
-                              _infoTile(Icons.mail_outline, 'E-mail',
-                                  _detail!.utilisateur.email.isEmpty ? '—' : _detail!.utilisateur.email),
-                              const Divider(height: 1, indent: 56),
-                              _infoTile(Icons.phone_outlined, 'Téléphone',
-                                  _detail!.utilisateur.telephone.isEmpty ? '—' : _detail!.utilisateur.telephone),
-                              const Divider(height: 1, indent: 56),
-                              _infoTile(
-                                Icons.circle,
-                                'Statut du compte',
-                                _detail!.utilisateur.actif ? 'Actif' : 'Désactivé',
-                              ),
-                              if (_entreprise != null) ...[
-                                const Divider(height: 1, indent: 56),
-                                _infoTile(Icons.business_outlined, 'Entreprise', _entreprise!.nom),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, bottom: 8),
-                        child: Text('Chantiers assignés (${_detail!.chantiersAssignes.length})',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      ),
-                      if (_detail!.chantiersAssignes.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Text('Aucun chantier assigné.',
-                              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
-                        )
-                      else
-                        ..._detail!.chantiersAssignes.map(
-                          (c) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: c.statut.chipBackground,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(Icons.apartment_outlined, size: 18, color: c.statut.chipColor),
-                              ),
-                              title: Text(c.nom, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                              subtitle: Text(c.statut.label, style: const TextStyle(fontSize: 12)),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 20),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, bottom: 8),
-                        child: Text('Tâches assignées (${_detail!.tachesAssignees.length})',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      ),
-                      if (_detail!.tachesAssignees.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Text('Aucune tâche assignée.',
-                              style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
-                        )
-                      else
-                        ..._detail!.tachesAssignees.map(
-                          (t) => Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: _tacheStatutBackground(t.statut),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(Icons.checklist_rounded, size: 18, color: _tacheStatutColor(t.statut)),
-                              ),
-                              title: Text(t.titre, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                              subtitle: Text('${t.statut.label} · ${t.chantierNom}',
-                                  style: const TextStyle(fontSize: 12)),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 12),
-                    ],
-                  ),
-                ),
-    );
-  }
-
-  Widget _infoTile(IconData icon, String label, String value) {
-    return ListTile(
-      leading: Icon(icon, color: AppColors.navy),
-      title: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-      subtitle: Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-    );
-  }
-
   Color _tacheStatutColor(TacheStatut statut) {
     switch (statut) {
       case TacheStatut.aFaire:
-        return AppColors.textSecondary;
+        return AppColors.mutedForeground;
       case TacheStatut.enCours:
-        return AppColors.statusWarning;
+        return AppColors.warning;
       case TacheStatut.terminee:
-        return AppColors.statusOk;
+        return AppColors.success;
     }
   }
 
-  Color _tacheStatutBackground(TacheStatut statut) {
-    switch (statut) {
-      case TacheStatut.aFaire:
-        return AppColors.surface;
-      case TacheStatut.enCours:
-        return AppColors.statusWarningLight;
-      case TacheStatut.terminee:
-        return AppColors.statusOkLight;
-    }
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: ScreenHeader(title: _detail?.utilisateur.nomComplet ?? t.userSheetTitle),
+      body: SafeArea(
+        top: false,
+        child: _chargement
+            ? const Center(child: CircularProgressIndicator())
+            : _erreur != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_erreur!, textAlign: TextAlign.center, style: AppTheme.sans(color: AppColors.mutedForeground)),
+                          const SizedBox(height: 16),
+                          ElevatedButton(onPressed: _charger, child: Text(t.retry)),
+                        ],
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _charger,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+                      children: [
+                        Center(
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 80,
+                                height: 80,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                                child: Text(
+                                  _detail!.utilisateur.initiales,
+                                  style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(_detail!.utilisateur.nomComplet, style: AppTheme.display(fontSize: 20, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                decoration: BoxDecoration(color: AppColors.brandMuted, borderRadius: BorderRadius.circular(999)),
+                                child: Text(
+                                  _detail!.utilisateur.role.label,
+                                  style: AppTheme.sans(color: AppColors.brand, fontWeight: FontWeight.w600, fontSize: 12.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Row(
+                          children: [
+                            Expanded(child: _Stat(label: t.mySitesTitle, value: '${_detail!.chantiersAssignes.length}')),
+                            const SizedBox(width: 12),
+                            Expanded(child: _Stat(label: t.tasksTitle, value: '${_detail!.tachesAssignees.length}')),
+                            const SizedBox(width: 12),
+                            Expanded(child: _Stat(label: t.accountStatusLabel, value: _detail!.utilisateur.actif ? t.active : t.inactive)),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        SettingsSection(
+                          title: t.contactSectionTitle,
+                          child: Column(
+                            children: [
+                              LinkRow(
+                                icon: Icons.mail_outline,
+                                label: t.emailLabel,
+                                value: _detail!.utilisateur.email.isEmpty ? '—' : _detail!.utilisateur.email,
+                              ),
+                              LinkRow(
+                                icon: Icons.phone_outlined,
+                                label: t.phoneLabel,
+                                value: _detail!.utilisateur.telephone.isEmpty ? '—' : _detail!.utilisateur.telephone,
+                              ),
+                              if (_entreprise != null)
+                                LinkRow(icon: Icons.business_outlined, label: t.companyLabel, value: _entreprise!.nom, last: true)
+                              else
+                                LinkRow(
+                                  icon: Icons.circle,
+                                  label: t.accountStatusLabel,
+                                  value: _detail!.utilisateur.actif ? t.active : t.inactive,
+                                  last: true,
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(t.assignedSitesCount('${_detail!.chantiersAssignes.length}').toUpperCase(),
+                            style: AppTheme.sans(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mutedForeground, letterSpacing: 1.0)),
+                        const SizedBox(height: 8),
+                        if (_detail!.chantiersAssignes.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Text(t.noSiteAssigned, style: AppTheme.sans(fontSize: 12.5, color: AppColors.mutedForeground)),
+                          )
+                        else
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              children: [
+                                for (final c in _detail!.chantiersAssignes)
+                                  SettingsRowShell(
+                                    last: c == _detail!.chantiersAssignes.last,
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 34,
+                                          height: 34,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(color: c.statut.chipBackground, borderRadius: BorderRadius.circular(10)),
+                                          child: Icon(Icons.apartment_outlined, size: 18, color: c.statut.chipColor),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(c.nom, style: AppTheme.sans(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                                              const SizedBox(height: 2),
+                                              Text(c.statut.label, style: AppTheme.sans(fontSize: 12, color: AppColors.mutedForeground)),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        Text(t.assignedTasksCount('${_detail!.tachesAssignees.length}').toUpperCase(),
+                            style: AppTheme.sans(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mutedForeground, letterSpacing: 1.0)),
+                        const SizedBox(height: 8),
+                        if (_detail!.tachesAssignees.isEmpty)
+                          Text(t.noTaskAssigned, style: AppTheme.sans(fontSize: 12.5, color: AppColors.mutedForeground))
+                        else
+                          Container(
+                            decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              children: [
+                                for (final tache in _detail!.tachesAssignees)
+                                  SettingsRowShell(
+                                    last: tache == _detail!.tachesAssignees.last,
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 34,
+                                          height: 34,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(color: _tacheStatutColor(tache.statut).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                                          child: Icon(Icons.checklist_rounded, size: 18, color: _tacheStatutColor(tache.statut)),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(tache.titre, overflow: TextOverflow.ellipsis, style: AppTheme.sans(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                                              const SizedBox(height: 2),
+                                              Text('${tache.statut.label} · ${tache.chantierNom}', overflow: TextOverflow.ellipsis, style: AppTheme.sans(fontSize: 12, color: AppColors.mutedForeground)),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  final String label;
+  final String value;
+  const _Stat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+      child: Column(
+        children: [
+          Text(value, overflow: TextOverflow.ellipsis, style: AppTheme.display(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          Text(label, overflow: TextOverflow.ellipsis, style: AppTheme.sans(fontSize: 11, color: AppColors.mutedForeground)),
+        ],
+      ),
+    );
   }
 }

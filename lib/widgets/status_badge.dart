@@ -6,8 +6,16 @@ import '../theme/app_theme.dart';
 class StatusBadge extends StatelessWidget {
   final Indicateur indicateur;
   final bool compact;
+  final Color? backgroundOverride;
+  final Color? foregroundOverride;
 
-  const StatusBadge({super.key, required this.indicateur, this.compact = false});
+  const StatusBadge({
+    super.key,
+    required this.indicateur,
+    this.compact = false,
+    this.backgroundOverride,
+    this.foregroundOverride,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -18,10 +26,12 @@ class StatusBadge extends StatelessWidget {
         decoration: BoxDecoration(color: indicateur.color, shape: BoxShape.circle),
       );
     }
+    final bg = backgroundOverride ?? indicateur.lightBackground;
+    final fg = foregroundOverride ?? indicateur.textColor;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: indicateur.lightBackground,
+        color: bg,
         borderRadius: BorderRadius.circular(AppColors.radiusPill),
       ),
       child: Row(
@@ -30,13 +40,13 @@ class StatusBadge extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(color: indicateur.textColor, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           Text(
             indicateur.label,
             style: TextStyle(
-              color: indicateur.textColor,
+              color: fg,
               fontWeight: FontWeight.w700,
               fontSize: 11,
             ),

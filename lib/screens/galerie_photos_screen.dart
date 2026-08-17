@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../data/mock_data.dart';
+import '../l10n/app_localizations.dart';
 import '../models/photo_chantier.dart';
 import '../theme/app_theme.dart';
+import '../widgets/photo_viewer.dart';
 
+/// Galerie photos d'un chantier — filtrable par tâche. Les tuiles chargent
+/// la vraie image depuis PhotoChantier.url (Supabase Storage, voir
+/// StorageService) et retombent sur une icône de remplacement tant que ce
+/// n'est pas chargé ou en cas d'erreur réseau ; un tap ouvre la photo en
+/// plein écran (photo_viewer.dart).
 class GaleriePhotosScreen extends StatefulWidget {
   final String chantierId;
   final bool embedded;
@@ -16,7 +24,6 @@ class GaleriePhotosScreen extends StatefulWidget {
 
 class _GaleriePhotosScreenState extends State<GaleriePhotosScreen> {
   String? _tacheFiltre;
-  bool _modeComparaison = false;
 
   bool _chargement = true;
   String? _erreur;
@@ -43,7 +50,7 @@ class _GaleriePhotosScreenState extends State<GaleriePhotosScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Impossible de charger les photos.';
+        _erreur = e is ApiException ? e.message : AppLocalizations.of(context).loadPhotosError;
         _chargement = false;
       });
     }
@@ -51,8 +58,9 @@ class _GaleriePhotosScreenState extends State<GaleriePhotosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final photos = _photos;
-    final taches = photos.map((p) => p.tacheNom).where((t) => t.isNotEmpty).toSet().toList();
+    final taches = photos.map((p) => p.tacheNom).where((n) => n.isNotEmpty).toSet().toList();
     final filtrees = _tacheFiltre == null ? photos : photos.where((p) => p.tacheNom == _tacheFiltre).toList();
 
     final Widget content;
@@ -65,125 +73,124 @@ class _GaleriePhotosScreenState extends State<GaleriePhotosScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_erreur!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+              Text(_erreur!, textAlign: TextAlign.center, style: AppTheme.sans(color: AppColors.mutedForeground)),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
+              ElevatedButton(onPressed: _charger, child: Text(t.retry)),
             ],
           ),
         ),
       );
     } else {
       content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          //
-          child: Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _filtreChip('Toutes', _tacheFiltre == null, () => setState(() => _tacheFiltre = null)),
-                      ...taches.map(
-                        (t) => Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: _filtreChip(t, _tacheFiltre == t, () => setState(() => _tacheFiltre = t)),
-                        ),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (taches.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _filtreChip(t.filterAll, _tacheFiltre == null, () => setState(() => _tacheFiltre = null)),
+                    ...taches.map(
+                      (tache) => Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: _filtreChip(tache, _tacheFiltre == tache, () => setState(() => _tacheFiltre = tache)),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              IconButton(
-                icon: Icon(
-                  _modeComparaison ? Icons.compare_rounded : Icons.compare_arrows_outlined,
-                  color: _modeComparaison ? AppColors.orange : AppColors.textSecondary,
-                ),
-                tooltip: 'Mode comparaison avant / après',
-                onPressed: () => setState(() => _modeComparaison = !_modeComparaison),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _modeComparaison
-              ? _buildComparaison(filtrees)
-              : _buildGrille(filtrees),
-        ),
-      ],
+            ),
+          Expanded(child: _buildGrille(context, filtrees)),
+        ],
       );
     }
 
-    if (widget.embedded) return content;
+    if (widget.embedded) {
+      return Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: content);
+    }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Galerie photos')),
-      body: content,
+      backgroundColor: AppColors.canvas,
+      appBar: AppBar(title: Text(t.photoGalleryTitle)),
+      body: Padding(padding: const EdgeInsets.all(16), child: content),
     );
   }
 
   Widget _filtreChip(String label, bool selected, VoidCallback onTap) {
-    return ChoiceChip(label: Text(label), selected: selected, onSelected: (_) => onTap());
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.brandMuted : AppColors.secondary,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: selected ? AppColors.brand : AppColors.border),
+        ),
+        child: Text(
+          label,
+          style: AppTheme.sans(fontSize: 12.5, fontWeight: FontWeight.w600, color: selected ? AppColors.brand : AppColors.foreground),
+        ),
+      ),
+    );
   }
 
-  Widget _buildGrille(List<PhotoChantier> photos) {
+  Widget _buildGrille(BuildContext context, List<PhotoChantier> photos) {
     if (photos.isEmpty) {
-      return const Center(child: Text('Aucune photo pour ce filtre.'));
+      return Center(child: Text(AppLocalizations.of(context).noPhotoForFilter, style: AppTheme.sans(color: AppColors.mutedForeground)));
     }
     return GridView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 0.85,
       ),
       itemCount: photos.length,
       itemBuilder: (context, i) => _PhotoTile(photo: photos[i]),
     );
   }
+}
 
-  Widget _buildComparaison(List<PhotoChantier> photos) {
-    if (photos.length < 2) {
-      return const Center(child: Text('Pas assez de photos pour comparer.'));
+/// Image réseau d'une photo de chantier, avec indicateur de chargement et
+/// repli sur une icône si l'URL est vide ou le chargement échoue (photo
+/// prise hors ligne pas encore synchronisée, lien expiré, etc.) — mutualisé
+/// entre la tuile de grille et la section photos du détail de rapport.
+class _PhotoImage extends StatelessWidget {
+  final String url;
+  final double iconSize;
+  const _PhotoImage({required this.url, this.iconSize = 28});
+
+  @override
+  Widget build(BuildContext context) {
+    if (url.isEmpty) {
+      return Center(child: Icon(LucideIcons.image, size: iconSize, color: AppColors.brand));
     }
-    final avant = photos.last;
-    final apres = photos.first;
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Expanded(child: _comparaisonCard('Avant', avant)),
-          const SizedBox(width: 12),
-          Expanded(child: _comparaisonCard('Après', apres)),
-        ],
-      ),
-    );
-  }
-
-  Widget _comparaisonCard(String label, PhotoChantier photo) {
-    return Column(
-      children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        AspectRatio(
-          aspectRatio: 3 / 4,
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.navy.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return Center(
+          child: SizedBox(
+            width: iconSize * 0.6,
+            height: iconSize * 0.6,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.brand,
+              value: progress.expectedTotalBytes != null
+                  ? (progress.cumulativeBytesLoaded / progress.expectedTotalBytes!)
+                  : null,
             ),
-            child: const Center(child: Icon(Icons.image_outlined, size: 40, color: AppColors.navy)),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          DateFormat('d MMM, HH:mm', 'fr_FR').format(photo.horodatage),
-          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-        ),
-      ],
+        );
+      },
+      errorBuilder: (context, error, stack) =>
+          Center(child: Icon(LucideIcons.image, size: iconSize, color: AppColors.brand)),
     );
   }
 }
@@ -194,35 +201,62 @@ class _PhotoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        color: AppColors.navy.withValues(alpha: 0.08),
-        child: Stack(
-          children: [
-            const Center(child: Icon(Icons.image_outlined, color: AppColors.navy, size: 28)),
-            if (photo.estAnnotee)
-              const Positioned(
-                top: 6,
-                right: 6,
-                child: Icon(Icons.edit_outlined, size: 14, color: AppColors.orange),
-              ),
-            Positioned(
-              left: 6,
-              bottom: 6,
-              right: 6,
-              child: Text(
-                DateFormat('d MMM').format(photo.horodatage),
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
+    final dateLocale = Localizations.localeOf(context).languageCode == 'ar'
+        ? 'ar'
+        : (Localizations.localeOf(context).languageCode == 'en' ? 'en_US' : 'fr_FR');
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: () => showPhotoViewer(context, photo.url),
+                    child: Container(
+                      color: AppColors.brandMuted,
+                      child: _PhotoImage(url: photo.url),
+                    ),
+                  ),
                 ),
-              ),
+                if (photo.estAnnotee)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      child: Icon(LucideIcons.pencil, size: 12, color: AppColors.warning),
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  photo.tacheNom.isEmpty ? DateFormat('d MMM', dateLocale).format(photo.horodatage) : photo.tacheNom,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.sans(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(DateFormat('d MMM', dateLocale).format(photo.horodatage), style: AppTheme.sans(fontSize: 11, color: AppColors.mutedForeground)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
