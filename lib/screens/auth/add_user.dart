@@ -42,7 +42,9 @@ class _AddUserScreenState extends State<AddUserScreen> {
   /// (UtilisateurService#creer) ; on les exclut donc aussi ici pour ne
   /// jamais proposer un choix qui échouera systématiquement.
   static final List<RoleUtilisateur> _rolesDisponibles = RoleUtilisateur.values
-      .where((r) => r != RoleUtilisateur.superAdmin && r != RoleUtilisateur.adminEntreprise)
+      .where((r) =>
+          r != RoleUtilisateur.superAdmin &&
+          r != RoleUtilisateur.adminEntreprise)
       .toList();
 
   @override
@@ -89,7 +91,8 @@ class _AddUserScreenState extends State<AddUserScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.destructive),
+        SnackBar(
+            content: Text(e.message), backgroundColor: AppColors.destructive),
       );
     } catch (_) {
       if (!mounted) return;
@@ -107,10 +110,12 @@ class _AddUserScreenState extends State<AddUserScreen> {
   bool get _entrepriseIdModifiable =>
       ApiService.utilisateurCourant?.role == RoleUtilisateur.superAdmin;
 
-  InputDecoration _decoration(IconData icon, {String? helperText}) => appFieldDecoration().copyWith(
+  InputDecoration _decoration(IconData icon, {String? helperText}) =>
+      appFieldDecoration().copyWith(
         prefixIcon: Icon(icon, size: 20, color: AppColors.mutedForeground),
         helperText: helperText,
-        helperStyle: AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground),
+        helperStyle:
+            AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground),
       );
 
   @override
@@ -128,7 +133,9 @@ class _AddUserScreenState extends State<AddUserScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.addUserIntro, style: AppTheme.sans(fontSize: 13, color: AppColors.mutedForeground)),
+                Text(t.addUserIntro,
+                    style: AppTheme.sans(
+                        fontSize: 13, color: AppColors.mutedForeground)),
                 const SizedBox(height: 24),
                 AppField(
                   label: t.fullNameLabel,
@@ -136,7 +143,8 @@ class _AddUserScreenState extends State<AddUserScreen> {
                     controller: _nomController,
                     style: AppTheme.sans(fontSize: 14),
                     decoration: _decoration(Icons.badge_outlined),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? t.nameRequired : null,
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? t.nameRequired : null,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -162,7 +170,9 @@ class _AddUserScreenState extends State<AddUserScreen> {
                     keyboardType: TextInputType.phone,
                     style: AppTheme.sans(fontSize: 14),
                     decoration: _decoration(Icons.phone_outlined),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? t.phoneRequired : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? t.phoneRequired
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -170,9 +180,13 @@ class _AddUserScreenState extends State<AddUserScreen> {
                   label: t.userRole,
                   child: DropdownButtonFormField<RoleUtilisateur>(
                     initialValue: _role,
-                    style: AppTheme.sans(fontSize: 14, color: AppColors.foreground),
+                    style: AppTheme.sans(
+                        fontSize: 14, color: AppColors.foreground),
                     decoration: _decoration(Icons.work_outline_rounded),
-                    items: _rolesDisponibles.map((r) => DropdownMenuItem(value: r, child: Text(r.label))).toList(),
+                    items: _rolesDisponibles
+                        .map((r) =>
+                            DropdownMenuItem(value: r, child: Text(r.label)))
+                        .toList(),
                     onChanged: (v) => setState(() => _role = v ?? _role),
                   ),
                 ),
@@ -194,9 +208,13 @@ class _AddUserScreenState extends State<AddUserScreen> {
                     enabled: _entrepriseIdModifiable,
                     decoration: _decoration(
                       Icons.apartment_outlined,
-                      helperText: _entrepriseIdModifiable ? null : t.companyIdHelperText,
+                      helperText: _entrepriseIdModifiable
+                          ? null
+                          : t.companyIdHelperText,
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? t.companyIdRequired : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? t.companyIdRequired
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -208,7 +226,8 @@ class _AddUserScreenState extends State<AddUserScreen> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.4, color: Colors.white),
                           )
                         : Text(t.createUserButton),
                   ),

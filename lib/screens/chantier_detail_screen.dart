@@ -149,8 +149,10 @@ class _ChantierDetailScreenState extends State<ChantierDetailScreen>
     // Planning/Rapports, UtilisateurController#listerEquipe pour Équipe),
     // afin qu'un rôle qui n'a pas le droit de consulter ces données (ex.
     // Client) ne voie même pas l'onglet plutôt que d'atterrir sur un 403.
-    // Budget et Photos ne dépendent que de Permission.chantiersConsulter,
-    // commune à tous les rôles, donc toujours affichés.
+    // Budget est réservé à Admin Entreprise / Conducteur
+    // (Permission.budgetConsulter) ; Photos ne dépend que de
+    // Permission.chantiersConsulter, commune à tous les rôles, donc
+    // toujours affiché.
     final onglets = <(String, WidgetBuilder)>[
       if (user.can(Permission.tachesConsulter))
         (
@@ -168,7 +170,8 @@ class _ChantierDetailScreenState extends State<ChantierDetailScreen>
         ),
       if (user.can(Permission.rapportsConsulter))
         (t.reportsTabLabel, (_) => _RapportsTab(chantierId: widget.chantierId)),
-      (t.budgetTabLabel, (_) => BudgetScreen(chantierId: widget.chantierId, embedded: true)),
+      if (user.can(Permission.budgetConsulter))
+        (t.budgetTabLabel, (_) => BudgetScreen(chantierId: widget.chantierId, embedded: true)),
       (t.photosTabLabel, (_) => GaleriePhotosScreen(chantierId: widget.chantierId, embedded: true)),
       if (user.can(Permission.equipeConsulter))
         (t.teamTabLabel, (_) => _EquipeTab(chantierId: widget.chantierId, chantier: chantier)),
@@ -262,14 +265,16 @@ class _ChantierDetailScreenState extends State<ChantierDetailScreen>
                             value: DateFormat('d MMM', dateLocale).format(chantier.dateFin),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _StatTile(
-                            icon: LucideIcons.wallet,
-                            label: t.budgetTabLabel,
-                            value: '$budgetConsomme%',
+                        if (user.can(Permission.budgetConsulter)) ...[
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _StatTile(
+                              icon: LucideIcons.wallet,
+                              label: t.budgetTabLabel,
+                              value: '$budgetConsomme%',
+                            ),
                           ),
-                        ),
+                        ],
                         if (chantier.conducteurNom != null && chantier.conducteurNom!.isNotEmpty) ...[
                           const SizedBox(width: 12),
                           Expanded(

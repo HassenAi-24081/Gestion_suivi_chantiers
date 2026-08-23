@@ -32,7 +32,8 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _initialiser() async {
     // Durée minimale d'affichage pour éviter un flash de l'écran de
     // démarrage sur les appareils/réseaux rapides.
-    final delaiMinimal = Future<void>.delayed(const Duration(milliseconds: 900));
+    final delaiMinimal =
+        Future<void>.delayed(const Duration(milliseconds: 900));
 
     final destination = await _resoudreDestination();
 
@@ -87,15 +88,16 @@ class _SplashScreenState extends State<SplashScreen> {
   /// Un Super Admin est redirigé vers l'interface d'administration dédiée
   /// (voir LoginScreen._seConnecter) ; tout autre rôle vers l'accueil de
   /// terrain habituel.
-  Widget _accueilPourRole(RoleUtilisateur role) => role == RoleUtilisateur.superAdmin
-      ? const AdminHomeScreen()
-      : const AccueilScreen();
+  Widget _accueilPourRole(RoleUtilisateur role) =>
+      role == RoleUtilisateur.superAdmin
+          ? const AdminHomeScreen()
+          : const AccueilScreen();
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.navy,
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
@@ -104,20 +106,25 @@ class _SplashScreenState extends State<SplashScreen> {
               width: 88,
               height: 88,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
+                color: Colors.black.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(24),
               ),
-              child: const Icon(Icons.construction_rounded, color: Colors.white, size: 44),
+              child: const Icon(Icons.construction_rounded,
+                  color: Colors.black, size: 44),
             ),
             const SizedBox(height: 22),
             Text(
               t.appName,
-              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                  color: Colors.black,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
               t.appTagline,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 13.5),
+              style: TextStyle(
+                  color: Colors.black.withValues(alpha: 0.65), fontSize: 13.5),
             ),
             const Spacer(flex: 4),
             Row(
@@ -129,7 +136,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   width: 7,
                   height: 7,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: i == 0 ? 1 : 0.35),
+                    color: Colors.black.withValues(alpha: i == 0 ? 1 : 0.35),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -138,14 +145,16 @@ class _SplashScreenState extends State<SplashScreen> {
             const SizedBox(height: 10),
             Text(
               t.loading,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12.5),
+              style: TextStyle(
+                  color: Colors.black.withValues(alpha: 0.6), fontSize: 12.5),
             ),
             const SizedBox(height: 28),
             Text(
               // Chaîne non traduite intentionnellement : nom commercial +
               // numéro de version, identique dans toutes les langues.
               'v1.0.0 · BTP Mauritanie SA',
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11),
+              style: TextStyle(
+                  color: Colors.black.withValues(alpha: 0.4), fontSize: 11),
             ),
             const SizedBox(height: 20),
           ],

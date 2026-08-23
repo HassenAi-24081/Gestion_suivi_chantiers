@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:suivi_chantiers/models/utilisateur.dart';
 import '../data/mock_data.dart';
 import '../l10n/app_localizations.dart';
@@ -30,9 +31,22 @@ class UserDetailScreen extends StatefulWidget {
 
 class _UserDetailScreenState extends State<UserDetailScreen> {
   bool _chargement = true;
+  bool _suppression = false;
   String? _erreur;
   UtilisateurDetail? _detail;
   Entreprise? _entreprise;
+
+  /// Bouton "Supprimer" affiché uniquement pour un Admin Entreprise ou un
+  /// Super Admin (seuls rôles autorisés côté serveur, voir
+  /// UtilisateurController#supprimer) consultant la fiche d'un AUTRE
+  /// utilisateur — jamais sur sa propre fiche, pour éviter qu'un Admin
+  /// Entreprise ne se supprime lui-même par erreur depuis cet écran.
+  bool get _peutSupprimer {
+    final courant = ApiService.utilisateurCourant;
+    if (courant == null || courant.id == widget.utilisateurId) return false;
+    return courant.role == RoleUtilisateur.adminEntreprise ||
+        courant.role == RoleUtilisateur.superAdmin;
+  }
 
   @override
   void initState() {
@@ -74,6 +88,52 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     }
   }
 
+  Future<void> _confirmerSuppression() async {
+    final t = AppLocalizations.of(context);
+    final nomComplet = _detail!.utilisateur.nomComplet;
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(t.deleteUserDialogTitle(nomComplet), style: AppTheme.display(fontSize: 17)),
+        content: Text(t.deleteUserDialogMessage, style: AppTheme.sans(fontSize: 13.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(t.deleteUserAction, style: TextStyle(color: AppColors.destructive)),
+          ),
+        ],
+      ),
+    );
+    if (confirme != true || !mounted) return;
+
+    setState(() => _suppression = true);
+    try {
+      await ApiService.supprimerUtilisateur(widget.utilisateurId);
+      if (!mounted) return;
+      // Retourne à la liste (page Utilisateurs) et lui signale de se
+      // rafraîchir, exactement comme après une création (voir
+      // UtilisateursScreen._charger appelé via le `true` renvoyé par
+      // AddUserScreen).
+      Navigator.of(context).pop(true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.deleteUserSuccessMessage(nomComplet))),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _suppression = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.destructive),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _suppression = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.deleteUserError), backgroundColor: AppColors.destructive),
+      );
+    }
+  }
+
   Color _tacheStatutColor(TacheStatut statut) {
     switch (statut) {
       case TacheStatut.aFaire:
@@ -90,7 +150,27 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     final t = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: ScreenHeader(title: _detail?.utilisateur.nomComplet ?? t.userSheetTitle),
+      appBar: ScreenHeader(
+        title: _detail?.utilisateur.nomComplet ?? t.userSheetTitle,
+        action: (_detail != null && _peutSupprimer)
+            ? GestureDetector(
+                onTap: _suppression ? null : _confirmerSuppression,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
+                  child: _suppression
+                      ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.destructive),
+                        )
+                      : Icon(LucideIcons.trash2, size: 18, color: AppColors.destructive),
+                ),
+              )
+            : null,
+      ),
       body: SafeArea(
         top: false,
         child: _chargement

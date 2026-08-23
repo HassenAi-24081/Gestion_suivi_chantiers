@@ -24,22 +24,28 @@ public class DepenseController {
         this.depenseService = depenseService;
     }
 
-    @PreAuthorize("hasAuthority('CHANTIERS_CONSULTER')")
+    /** Réservé à Admin Entreprise / Conducteur — voir Permission#BUDGET_CONSULTER. */
+    @PreAuthorize("hasAuthority('BUDGET_CONSULTER')")
     @GetMapping("/chantiers/{chantierId}/depenses")
     public List<DepenseDto> listerParChantier(@PathVariable Long chantierId,
                                                @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return depenseService.listerParChantier(chantierId, utilisateur);
     }
 
-    /** §12.3 — Répartition des dépenses validées par catégorie, pour le graphique budget. */
-    @PreAuthorize("hasAuthority('CHANTIERS_CONSULTER')")
+    /**
+     * §12.3 — Répartition des dépenses validées par catégorie, pour le
+     * graphique budget. Réservé à Admin Entreprise / Conducteur — voir
+     * Permission#BUDGET_CONSULTER.
+     */
+    @PreAuthorize("hasAuthority('BUDGET_CONSULTER')")
     @GetMapping("/chantiers/{chantierId}/depenses/repartition")
     public Map<String, Double> repartition(@PathVariable Long chantierId,
                                             @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return depenseService.repartitionParCategorie(chantierId, utilisateur);
     }
 
-    @PreAuthorize("hasAuthority('CHANTIERS_CONSULTER')")
+    /** Réservé à Admin Entreprise / Conducteur — voir Permission#BUDGET_CONSULTER. */
+    @PreAuthorize("hasAuthority('BUDGET_CONSULTER')")
     @GetMapping("/depenses/{id}")
     public DepenseDto obtenir(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return depenseService.obtenirParId(id, utilisateur);

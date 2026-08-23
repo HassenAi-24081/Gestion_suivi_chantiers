@@ -5,6 +5,7 @@ import '../data/mock_data.dart';
 import '../l10n/app_localizations.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
+import '../models/permissions.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_progress_bar.dart';
 import '../widgets/status_badge.dart';
@@ -100,6 +101,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         locale: langCode == 'ar' ? 'ar' : (langCode == 'en' ? 'en_US' : 'fr_FR'), symbol: 'MRU');
     final avancementMoyen =
         _chantiers.map((c) => _indicateurs[c.id]?.avancementReel ?? 0).reduce((a, b) => a + b) / _chantiers.length;
+    final peutVoirBudget = ApiService.utilisateurCourant.can(Permission.budgetConsulter);
     final budgetPrevuTotal = _chantiers.map((c) => c.budget).reduce((a, b) => a + b);
     final budgetRealiseTotal =
         _chantiers.map((c) => _indicateurs[c.id]?.budgetRealise ?? 0).reduce((a, b) => a + b);
@@ -158,8 +160,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     _StatChip(label: t.activeSitesLabel, value: '${_chantiers.length}'),
                     const SizedBox(width: 8),
                     _StatChip(label: t.activeAlertsLabel, value: '$alertesActives'),
-                    const SizedBox(width: 8),
-                    _StatChip(label: t.budgetConsumedLabel, value: fmt.format(budgetRealiseTotal)),
+                    if (peutVoirBudget) ...[
+                      const SizedBox(width: 8),
+                      _StatChip(label: t.budgetConsumedLabel, value: fmt.format(budgetRealiseTotal)),
+                    ],
                   ],
                 ),
               ],
@@ -224,8 +228,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(t.multiSiteView, style: AppTheme.display(fontSize: 17)),
-              Text(t.totalPlannedBudget(fmt.format(budgetPrevuTotal)),
-                  style: AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground)),
+              if (peutVoirBudget)
+                Text(t.totalPlannedBudget(fmt.format(budgetPrevuTotal)),
+                    style: AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground)),
             ],
           ),
           const SizedBox(height: 12),

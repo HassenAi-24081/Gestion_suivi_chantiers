@@ -970,6 +970,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا يوجد مدير أشغال متاح. يرجى إنشاء مستخدم بهذا الدور أولاً.';
 
   @override
+  String get clientLabel => 'العميل';
+
+  @override
+  String get selectClientPlaceholder => 'اختر عميلاً';
+
+  @override
   String get latitudeLabel => 'خط العرض';
 
   @override
@@ -1317,6 +1323,88 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noValidatedExpenseYet => 'لا توجد نفقات مصادق عليها حاليًا.';
 
   @override
+  String get addExpenseButton => 'إضافة نفقة';
+
+  @override
+  String get addExpenseIntro =>
+      'أدخل تفاصيل النفقة. سيتم خصم المبلغ تلقائيًا من ميزانية المشروع.';
+
+  @override
+  String get expenseReasonLabel => 'السبب / الوصف';
+
+  @override
+  String get expenseReasonRequired => 'يرجى اختيار سبب';
+
+  @override
+  String get expenseReasonOtherLabel => 'حدد السبب';
+
+  @override
+  String get expenseReasonOtherRequired => 'يرجى تحديد السبب';
+
+  @override
+  String get expenseCategoryMaterials => 'شراء مواد البناء';
+
+  @override
+  String get expenseCategoryLabor => 'أجور العمال';
+
+  @override
+  String get expenseCategoryEquipment => 'شراء معدات';
+
+  @override
+  String get expenseCategoryTransport => 'تكاليف النقل';
+
+  @override
+  String get expenseCategoryOther => 'نفقات أخرى متعلقة بالبناء';
+
+  @override
+  String get expenseAmountLabel => 'المبلغ (أوقية)';
+
+  @override
+  String get expenseAmountRequired => 'يرجى إدخال المبلغ';
+
+  @override
+  String get expenseAmountInvalid => 'مبلغ غير صالح';
+
+  @override
+  String get expenseReceiptLabel => 'إثبات الدفع (اختياري)';
+
+  @override
+  String get expenseReceiptHint => 'صورة الدفع أو الفاتورة أو الإيصال';
+
+  @override
+  String get addReceiptButton => 'إضافة إثبات';
+
+  @override
+  String get changeReceiptButton => 'تغيير الإثبات';
+
+  @override
+  String get removeReceiptButton => 'إزالة الإثبات';
+
+  @override
+  String get createExpenseButton => 'حفظ النفقة';
+
+  @override
+  String get expenseCreatedSuccess => 'تم حفظ النفقة، وتم تحديث الميزانية.';
+
+  @override
+  String get expensesListTitle => 'النفقات';
+
+  @override
+  String get noExpenseYet => 'لا توجد نفقات مسجلة حاليًا.';
+
+  @override
+  String get expenseDetailTitle => 'تفاصيل النفقة';
+
+  @override
+  String get expenseDateLabel => 'التاريخ';
+
+  @override
+  String get expenseReceiptSectionTitle => 'الإثبات';
+
+  @override
+  String get noReceiptProvided => 'لم يتم تقديم أي إثبات.';
+
+  @override
   String get loadAlertsError => 'تعذر تحميل التنبيهات.';
 
   @override
@@ -1445,4 +1533,24 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get noPhotosForReport => 'لا توجد صور مرفقة بهذا التقرير.';
+
+  @override
+  String get deleteUserAction => 'حذف المستخدم';
+
+  @override
+  String deleteUserDialogTitle(Object nom) {
+    return 'حذف $nom؟';
+  }
+
+  @override
+  String get deleteUserDialogMessage =>
+      'هذا الإجراء نهائي: سيتم حذف الحساب وإلغاء وصوله إلى التطبيق.';
+
+  @override
+  String deleteUserSuccessMessage(Object nom) {
+    return 'تم حذف $nom.';
+  }
+
+  @override
+  String get deleteUserError => 'تعذر حذف هذا المستخدم.';
 }

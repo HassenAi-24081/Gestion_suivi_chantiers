@@ -990,6 +990,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucun conducteur de travaux disponible. Créez d\'abord un utilisateur avec ce rôle.';
 
   @override
+  String get clientLabel => 'Client';
+
+  @override
+  String get selectClientPlaceholder => 'Sélectionner un client';
+
+  @override
   String get latitudeLabel => 'Latitude';
 
   @override
@@ -1343,6 +1349,90 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noValidatedExpenseYet => 'Aucune dépense validée pour le moment.';
 
   @override
+  String get addExpenseButton => 'Ajouter une dépense';
+
+  @override
+  String get addExpenseIntro =>
+      'Renseignez les informations de la dépense. Le montant sera automatiquement déduit du budget du chantier.';
+
+  @override
+  String get expenseReasonLabel => 'Motif / Description';
+
+  @override
+  String get expenseReasonRequired => 'Veuillez sélectionner un motif';
+
+  @override
+  String get expenseReasonOtherLabel => 'Précisez le motif';
+
+  @override
+  String get expenseReasonOtherRequired => 'Veuillez préciser le motif';
+
+  @override
+  String get expenseCategoryMaterials => 'Achat de matériaux de construction';
+
+  @override
+  String get expenseCategoryLabor => 'Salaires des ouvriers';
+
+  @override
+  String get expenseCategoryEquipment => 'Achat d\'équipement';
+
+  @override
+  String get expenseCategoryTransport => 'Frais de transport';
+
+  @override
+  String get expenseCategoryOther => 'Autres dépenses liées à la construction';
+
+  @override
+  String get expenseAmountLabel => 'Montant (MRU)';
+
+  @override
+  String get expenseAmountRequired => 'Veuillez saisir le montant';
+
+  @override
+  String get expenseAmountInvalid => 'Montant invalide';
+
+  @override
+  String get expenseReceiptLabel => 'Justificatif de paiement (facultatif)';
+
+  @override
+  String get expenseReceiptHint =>
+      'Photo du paiement, de la facture ou du reçu';
+
+  @override
+  String get addReceiptButton => 'Ajouter un justificatif';
+
+  @override
+  String get changeReceiptButton => 'Changer le justificatif';
+
+  @override
+  String get removeReceiptButton => 'Retirer le justificatif';
+
+  @override
+  String get createExpenseButton => 'Enregistrer la dépense';
+
+  @override
+  String get expenseCreatedSuccess =>
+      'Dépense enregistrée, le budget a été mis à jour.';
+
+  @override
+  String get expensesListTitle => 'Dépenses';
+
+  @override
+  String get noExpenseYet => 'Aucune dépense enregistrée pour le moment.';
+
+  @override
+  String get expenseDetailTitle => 'Détail de la dépense';
+
+  @override
+  String get expenseDateLabel => 'Date';
+
+  @override
+  String get expenseReceiptSectionTitle => 'Justificatif';
+
+  @override
+  String get noReceiptProvided => 'Aucun justificatif fourni.';
+
+  @override
   String get loadAlertsError => 'Impossible de charger les alertes.';
 
   @override
@@ -1471,4 +1561,24 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get noPhotosForReport => 'Aucune photo jointe à ce rapport.';
+
+  @override
+  String get deleteUserAction => 'Supprimer l\'utilisateur';
+
+  @override
+  String deleteUserDialogTitle(Object nom) {
+    return 'Supprimer $nom ?';
+  }
+
+  @override
+  String get deleteUserDialogMessage =>
+      'Cette action est définitive : le compte et son accès à l\'application seront supprimés.';
+
+  @override
+  String deleteUserSuccessMessage(Object nom) {
+    return '$nom a été supprimé.';
+  }
+
+  @override
+  String get deleteUserError => 'Impossible de supprimer cet utilisateur.';
 }

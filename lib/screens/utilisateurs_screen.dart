@@ -148,9 +148,19 @@ class _UtilisateursScreenState extends State<UtilisateursScreen> {
                                 itemBuilder: (context, i) {
                                   final u = utilisateurs[i];
                                   return InkWell(
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute(builder: (_) => UserDetailScreen(utilisateurId: u.id)),
-                                    ),
+                                    onTap: () async {
+                                      // UserDetailScreen renvoie `true` si
+                                      // l'utilisateur affiché a été
+                                      // supprimé (Admin Entreprise / Super
+                                      // Admin) — même convention que
+                                      // AddUserScreen ci-dessus, pour que la
+                                      // liste ne montre pas un compte qui
+                                      // n'existe plus.
+                                      final supprime = await Navigator.of(context).push<bool>(
+                                        MaterialPageRoute(builder: (_) => UserDetailScreen(utilisateurId: u.id)),
+                                      );
+                                      if (supprime == true) _charger();
+                                    },
                                     borderRadius: BorderRadius.circular(AppRadius.xl),
                                     child: Container(
                                       padding: const EdgeInsets.all(16),

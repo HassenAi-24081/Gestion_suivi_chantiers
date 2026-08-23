@@ -32,6 +32,13 @@ public enum Permission {
     DEPENSES_CREER,
     DEPENSES_VALIDER,
 
+    // Consultation du budget (liste des dépenses, répartition par
+    // catégorie) — distinct de DEPENSES_CREER/DEPENSES_VALIDER qui portent
+    // sur la saisie/validation. Réservé à Admin Entreprise et Conducteur
+    // (voir RolePermissionInitializer) ; Chef de chantier, Ingénieur,
+    // Client et Super Admin n'y ont pas accès.
+    BUDGET_CONSULTER,
+
     // Photos et alertes
     PHOTOS_GERER,
     ALERTES_CONSULTER,

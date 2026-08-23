@@ -39,6 +39,19 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
   List<Utilisateur> _conducteurs = [];
   Utilisateur? _conducteurSelectionne;
 
+  /// Clients (rôle CLIENT) pouvant être rattachés au chantier — champ
+  /// optionnel, distinct du conducteur. Il n'existe pas de colonne
+  /// "client" sur Chantier côté backend : rattacher un client à un
+  /// chantier passe par la même relation d'équipe (Chantier#equipe /
+  /// ChantierRequest#equipeIds) que pour le Chef de chantier ou
+  /// l'Ingénieur — c'est d'ailleurs ce qui détermine, une fois le
+  /// chantier créé, quels chantiers ce client verra dans l'application
+  /// (voir ChantierService#estAffecteAuChantier côté serveur). Un seul
+  /// client est proposé ici (dropdown, comme le conducteur) car un
+  /// chantier a en pratique un client commanditaire.
+  List<Utilisateur> _clients = [];
+  Utilisateur? _clientSelectionne;
+
   /// Candidats à l'équipe (chef de chantier / ingénieur) — distincts du
   /// conducteur, qui est un champ à part (Chantier#conducteur) et ne doit
   /// donc pas être re-proposé ici. Champ optionnel, contrairement au
@@ -68,6 +81,8 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
       final conducteurs = equipe
           .where((u) => u.role == RoleUtilisateur.conducteur)
           .toList();
+      final clients =
+          equipe.where((u) => u.role == RoleUtilisateur.client).toList();
       final candidats = equipe
           .where((u) =>
               u.role == RoleUtilisateur.ingenieur ||
@@ -76,6 +91,7 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
       if (!mounted) return;
       setState(() {
         _conducteurs = conducteurs;
+        _clients = clients;
         _equipeCandidats = candidats;
         _chargementEquipe = false;
       });
@@ -172,7 +188,10 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
       );
       await ApiService.creerChantier(
         chantier,
-        equipeIds: _equipeSelectionnee.toList(),
+        equipeIds: [
+          ..._equipeSelectionnee,
+          if (_clientSelectionne != null) _clientSelectionne!.id,
+        ],
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -294,6 +313,32 @@ class _CreerChantierScreenState extends State<CreerChantierScreen> {
                       v == null ? t.conducteurRequired : null,
                 ),
               const SizedBox(height: 16),
+              // Client (rôle CLIENT) — optionnel, contrairement au
+              // conducteur : un chantier peut être créé avant qu'un
+              // compte client n'existe, et rattaché plus tard via
+              // "Modifier le chantier". Masqué pendant le
+              // chargement/erreur (déjà signalés ci-dessus) et s'il n'y a
+              // simplement aucun client disponible dans l'entreprise.
+              if (!_chargementEquipe &&
+                  _erreurEquipe == null &&
+                  _clients.isNotEmpty) ...[
+                _fieldLabel(t.clientLabel),
+                DropdownButtonFormField<Utilisateur>(
+                  initialValue: _clientSelectionne,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.person_outline, size: 20),
+                    hintText: t.selectClientPlaceholder,
+                  ),
+                  items: _clients
+                      .map((u) => DropdownMenuItem(
+                            value: u,
+                            child: Text(u.nomComplet),
+                          ))
+                      .toList(),
+                  onChanged: (v) => setState(() => _clientSelectionne = v),
+                ),
+                const SizedBox(height: 16),
+              ],
               // Équipe (chef de chantier / ingénieur) — optionnelle, à la
               // différence du conducteur : voir _equipeCandidats. Masquée
               // pendant le chargement/erreur (déjà signalés ci-dessus par

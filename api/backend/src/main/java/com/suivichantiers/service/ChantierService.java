@@ -12,6 +12,7 @@ import com.suivichantiers.model.Entreprise;
 import com.suivichantiers.model.Tache;
 import com.suivichantiers.model.Utilisateur;
 import com.suivichantiers.model.enums.ChantierStatut;
+import com.suivichantiers.model.enums.Permission;
 import com.suivichantiers.model.enums.RoleType;
 import com.suivichantiers.model.enums.StatutDepense;
 import com.suivichantiers.repository.ChantierRepository;
@@ -339,7 +340,14 @@ public class ChantierService {
         return EnumMapper.Indicateur.OK;
     }
 
-    /** Point d'entrée agrégé consommé par GET /api/chantiers/{id}/indicateurs. */
+    /**
+     * Point d'entrée agrégé consommé par GET /api/chantiers/{id}/indicateurs.
+     * budgetRealise/tauxConsommationBudget ne sont inclus dans la réponse
+     * que si l'appelant a Permission#BUDGET_CONSULTER (Admin Entreprise /
+     * Conducteur) — voir la Javadoc de ChantierIndicateursDto. Le calcul
+     * interne de indicateurSante utilise toujours le budget réel : seule
+     * l'exposition des montants dans la réponse est conditionnée.
+     */
     public ChantierIndicateursDto calculerIndicateurs(Long chantierId, AuthenticatedUser utilisateur) {
         Chantier chantier = trouverEntiteVerifiee(chantierId, utilisateur);
         LocalDateTime maintenant = LocalDateTime.now();
@@ -348,13 +356,14 @@ public class ChantierService {
         double budgetRealise = budgetRealise(chantierId);
         double taux = tauxConsommationBudget(chantier);
         EnumMapper.Indicateur indicateur = indicateurSante(chantier, maintenant);
+        boolean peutVoirBudget = utilisateur != null && utilisateur.has(Permission.BUDGET_CONSULTER);
 
         return new ChantierIndicateursDto(
                 chantierId.toString(),
                 reel,
                 theorique,
-                budgetRealise,
-                taux,
+                peutVoirBudget ? budgetRealise : null,
+                peutVoirBudget ? taux : null,
                 EnumMapper.indicateurToDart(indicateur),
                 courbePlanifiee(chantier),
                 courbeReelle(chantierId, chantier)

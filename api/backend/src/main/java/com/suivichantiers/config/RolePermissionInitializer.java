@@ -38,23 +38,25 @@ public class RolePermissionInitializer implements CommandLineRunner {
             ADMIN_ENTREPRISE, EnumSet.of(
                     ENTREPRISE_UTILISATEURS_GERER, ENTREPRISE_PROJETS_GERER,
                     CHANTIERS_CONSULTER, CHANTIERS_GERER, TACHES_CONSULTER, TACHES_GERER,
-                    RAPPORTS_CONSULTER, RAPPORTS_VALIDER, DEPENSES_VALIDER, ALERTES_CONSULTER,
-                    EQUIPE_CONSULTER
+                    RAPPORTS_CONSULTER, RAPPORTS_VALIDER, DEPENSES_VALIDER, BUDGET_CONSULTER,
+                    ALERTES_CONSULTER, EQUIPE_CONSULTER
             ),
             CONDUCTEUR, EnumSet.of(
                     CHANTIERS_CONSULTER, TACHES_CONSULTER, TACHES_GERER,
-                    RAPPORTS_CONSULTER, RAPPORTS_VALIDER, PHOTOS_GERER, DEPENSES_CREER, ALERTES_CONSULTER,
-                    EQUIPE_CONSULTER
+                    RAPPORTS_CONSULTER, RAPPORTS_VALIDER, PHOTOS_GERER, DEPENSES_CREER,
+                    BUDGET_CONSULTER, ALERTES_CONSULTER, EQUIPE_CONSULTER
             ),
             // CHEF_CHANTIER : ALERTES_CONSULTER et EQUIPE_CONSULTER ajoutés — ce rôle
             // a accès aux mêmes écrans Planning/Alertes que CONDUCTEUR et INGENIEUR
             // dans l'app mobile (voir AccueilScreen/ChantierDetailScreen, onglets
             // communs à tous les rôles de terrain) ; il lui manquait ces deux
             // permissions, provoquant un refus d'accès (403) bien que l'écran lui
-            // soit destiné.
+            // soit destiné. Contrairement à CONDUCTEUR, ce rôle ne peut pas créer de
+            // dépense (DEPENSES_CREER) ni consulter le budget (BUDGET_CONSULTER),
+            // réservés à ADMIN_ENTREPRISE / CONDUCTEUR — voir DepenseController.
             CHEF_CHANTIER, EnumSet.of(
                     CHANTIERS_CONSULTER, TACHES_CONSULTER, RAPPORTS_CONSULTER, RAPPORTS_CREER,
-                    PHOTOS_GERER, DEPENSES_CREER, ALERTES_CONSULTER, EQUIPE_CONSULTER
+                    PHOTOS_GERER, ALERTES_CONSULTER, EQUIPE_CONSULTER
             ),
             INGENIEUR, EnumSet.of(
                     CHANTIERS_CONSULTER, TACHES_CONSULTER, TACHES_GERER,
@@ -62,10 +64,11 @@ public class RolePermissionInitializer implements CommandLineRunner {
                     EQUIPE_CONSULTER
             ),
             // CLIENT : accès volontairement limité à la consultation des chantiers
-            // (avancement, budget, photos) — pas de visibilité sur le planning
-            // interne des tâches, les rapports journaliers, l'annuaire de
-            // l'entreprise ni les alertes internes. Voir AccueilScreen côté mobile
-            // pour le masquage cohérent des onglets correspondants.
+            // (avancement, photos) — pas de visibilité sur le planning interne des
+            // tâches, les rapports journaliers, le budget (BUDGET_CONSULTER
+            // réservé à ADMIN_ENTREPRISE / CONDUCTEUR), l'annuaire de l'entreprise
+            // ni les alertes internes. Voir AccueilScreen côté mobile pour le
+            // masquage cohérent des onglets correspondants.
             CLIENT, EnumSet.of(
                     CHANTIERS_CONSULTER
             )

@@ -6,7 +6,7 @@ import type {
   ApiErrorBody,
 } from "./types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8081/api";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://10.129.121.95:8081/api";
 
 export class ApiError extends Error {
   status: number;

@@ -23,6 +23,7 @@ enum Permission {
   rapportsValider,
   depensesCreer,
   depensesValider,
+  budgetConsulter,
   photosGerer,
   alertesConsulter,
   equipeConsulter,
@@ -52,6 +53,7 @@ const Map<RoleUtilisateur, Set<Permission>> _permissionsParRole = {
     Permission.rapportsConsulter,
     Permission.rapportsValider,
     Permission.depensesValider,
+    Permission.budgetConsulter,
     Permission.alertesConsulter,
     Permission.equipeConsulter,
   },
@@ -63,20 +65,23 @@ const Map<RoleUtilisateur, Set<Permission>> _permissionsParRole = {
     Permission.rapportsValider,
     Permission.photosGerer,
     Permission.depensesCreer,
+    Permission.budgetConsulter,
     Permission.alertesConsulter,
     Permission.equipeConsulter,
   },
   // CHEF_CHANTIER : alertesConsulter et equipeConsulter ajoutés pour rester
   // synchronisé avec RolePermissionInitializer côté serveur — ce rôle a
   // accès aux mêmes onglets Planning/Alertes que Conducteur et Ingénieur
-  // dans l'app (voir AccueilScreen/ChantierDetailScreen).
+  // dans l'app (voir AccueilScreen/ChantierDetailScreen). Contrairement au
+  // Conducteur, il ne peut ni créer de dépense (depensesCreer réservé au
+  // Conducteur) ni consulter l'onglet Budget (budgetConsulter réservé à
+  // Admin Entreprise / Conducteur — voir ChantierDetailScreen).
   RoleUtilisateur.chefChantier: {
     Permission.chantiersConsulter,
     Permission.tachesConsulter,
     Permission.rapportsConsulter,
     Permission.rapportsCreer,
     Permission.photosGerer,
-    Permission.depensesCreer,
     Permission.alertesConsulter,
     Permission.equipeConsulter,
   },
@@ -91,8 +96,9 @@ const Map<RoleUtilisateur, Set<Permission>> _permissionsParRole = {
     Permission.equipeConsulter,
   },
   // CLIENT : accès volontairement limité à la consultation des chantiers
-  // (avancement, budget, photos) — pas de planning interne, de rapports
-  // journaliers, d'annuaire ni d'alertes internes. Voir AccueilScreen /
+  // (avancement, photos) — pas de planning interne, de rapports
+  // journaliers, de budget (budgetConsulter réservé à Admin Entreprise /
+  // Conducteur), d'annuaire ni d'alertes internes. Voir AccueilScreen /
   // ChantierDetailScreen pour le masquage cohérent des onglets
   // correspondants.
   RoleUtilisateur.client: {

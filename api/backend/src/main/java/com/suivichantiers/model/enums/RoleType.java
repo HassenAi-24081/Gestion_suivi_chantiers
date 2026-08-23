@@ -9,7 +9,8 @@ package com.suivichantiers.model.enums;
  * l'application mobile) — voir AdminAuthController.
  *
  * ADMIN_ENTREPRISE (anciennement DIRECTION) : gère les utilisateurs et les
- * projets au sein de sa propre entreprise (Entreprise, §Utilisateur.entreprise).
+ * projets au sein de sa propre entreprise (Entreprise,
+ * §Utilisateur.entreprise).
  */
 public enum RoleType {
     SUPER_ADMIN,

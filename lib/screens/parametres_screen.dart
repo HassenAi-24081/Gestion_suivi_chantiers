@@ -24,7 +24,8 @@ class _ParametresScreenState extends State<ParametresScreen> {
   bool _notifications = true;
   bool _syncAuto = true;
 
-  String _libelleLangue(AppLocalizations t, LangueApp langue) => switch (langue) {
+  String _libelleLangue(AppLocalizations t, LangueApp langue) =>
+      switch (langue) {
         LangueApp.francais => t.languageFrench,
         LangueApp.anglais => t.languageEnglish,
         LangueApp.arabe => t.languageArabic,
@@ -78,7 +79,8 @@ class _ParametresScreenState extends State<ParametresScreen> {
                           sub: '',
                           on: mode == ThemeMode.dark,
                           last: true,
-                          onChanged: (v) => ThemeController.toggle(v),
+                          onChanged: (v) =>
+                              setState(() => ThemeController.toggle(v)),
                         );
                       },
                     ),
@@ -100,7 +102,8 @@ class _ParametresScreenState extends State<ParametresScreen> {
                       label: t.syncStatusLabel,
                       last: true,
                       onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const SynchronisationScreen()),
+                        MaterialPageRoute(
+                            builder: (_) => const SynchronisationScreen()),
                       ),
                     ),
                   ],

@@ -1894,6 +1894,18 @@ abstract class AppLocalizations {
   /// **'Aucun conducteur de travaux disponible. Créez d\'abord un utilisateur avec ce rôle.'**
   String get noConducteurAvailable;
 
+  /// No description provided for @clientLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Client'**
+  String get clientLabel;
+
+  /// No description provided for @selectClientPlaceholder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sélectionner un client'**
+  String get selectClientPlaceholder;
+
   /// No description provided for @latitudeLabel.
   ///
   /// In fr, this message translates to:
@@ -2549,6 +2561,168 @@ abstract class AppLocalizations {
   /// **'Aucune dépense validée pour le moment.'**
   String get noValidatedExpenseYet;
 
+  /// No description provided for @addExpenseButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une dépense'**
+  String get addExpenseButton;
+
+  /// No description provided for @addExpenseIntro.
+  ///
+  /// In fr, this message translates to:
+  /// **'Renseignez les informations de la dépense. Le montant sera automatiquement déduit du budget du chantier.'**
+  String get addExpenseIntro;
+
+  /// No description provided for @expenseReasonLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Motif / Description'**
+  String get expenseReasonLabel;
+
+  /// No description provided for @expenseReasonRequired.
+  ///
+  /// In fr, this message translates to:
+  /// **'Veuillez sélectionner un motif'**
+  String get expenseReasonRequired;
+
+  /// No description provided for @expenseReasonOtherLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Précisez le motif'**
+  String get expenseReasonOtherLabel;
+
+  /// No description provided for @expenseReasonOtherRequired.
+  ///
+  /// In fr, this message translates to:
+  /// **'Veuillez préciser le motif'**
+  String get expenseReasonOtherRequired;
+
+  /// No description provided for @expenseCategoryMaterials.
+  ///
+  /// In fr, this message translates to:
+  /// **'Achat de matériaux de construction'**
+  String get expenseCategoryMaterials;
+
+  /// No description provided for @expenseCategoryLabor.
+  ///
+  /// In fr, this message translates to:
+  /// **'Salaires des ouvriers'**
+  String get expenseCategoryLabor;
+
+  /// No description provided for @expenseCategoryEquipment.
+  ///
+  /// In fr, this message translates to:
+  /// **'Achat d\'équipement'**
+  String get expenseCategoryEquipment;
+
+  /// No description provided for @expenseCategoryTransport.
+  ///
+  /// In fr, this message translates to:
+  /// **'Frais de transport'**
+  String get expenseCategoryTransport;
+
+  /// No description provided for @expenseCategoryOther.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autres dépenses liées à la construction'**
+  String get expenseCategoryOther;
+
+  /// No description provided for @expenseAmountLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Montant (MRU)'**
+  String get expenseAmountLabel;
+
+  /// No description provided for @expenseAmountRequired.
+  ///
+  /// In fr, this message translates to:
+  /// **'Veuillez saisir le montant'**
+  String get expenseAmountRequired;
+
+  /// No description provided for @expenseAmountInvalid.
+  ///
+  /// In fr, this message translates to:
+  /// **'Montant invalide'**
+  String get expenseAmountInvalid;
+
+  /// No description provided for @expenseReceiptLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Justificatif de paiement (facultatif)'**
+  String get expenseReceiptLabel;
+
+  /// No description provided for @expenseReceiptHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Photo du paiement, de la facture ou du reçu'**
+  String get expenseReceiptHint;
+
+  /// No description provided for @addReceiptButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un justificatif'**
+  String get addReceiptButton;
+
+  /// No description provided for @changeReceiptButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer le justificatif'**
+  String get changeReceiptButton;
+
+  /// No description provided for @removeReceiptButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer le justificatif'**
+  String get removeReceiptButton;
+
+  /// No description provided for @createExpenseButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistrer la dépense'**
+  String get createExpenseButton;
+
+  /// No description provided for @expenseCreatedSuccess.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dépense enregistrée, le budget a été mis à jour.'**
+  String get expenseCreatedSuccess;
+
+  /// No description provided for @expensesListTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dépenses'**
+  String get expensesListTitle;
+
+  /// No description provided for @noExpenseYet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune dépense enregistrée pour le moment.'**
+  String get noExpenseYet;
+
+  /// No description provided for @expenseDetailTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Détail de la dépense'**
+  String get expenseDetailTitle;
+
+  /// No description provided for @expenseDateLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Date'**
+  String get expenseDateLabel;
+
+  /// No description provided for @expenseReceiptSectionTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Justificatif'**
+  String get expenseReceiptSectionTitle;
+
+  /// No description provided for @noReceiptProvided.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun justificatif fourni.'**
+  String get noReceiptProvided;
+
   /// No description provided for @loadAlertsError.
   ///
   /// In fr, this message translates to:
@@ -2800,6 +2974,36 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Aucune photo jointe à ce rapport.'**
   String get noPhotosForReport;
+
+  /// No description provided for @deleteUserAction.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer l\'utilisateur'**
+  String get deleteUserAction;
+
+  /// No description provided for @deleteUserDialogTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer {nom} ?'**
+  String deleteUserDialogTitle(Object nom);
+
+  /// No description provided for @deleteUserDialogMessage.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette action est définitive : le compte et son accès à l\'application seront supprimés.'**
+  String get deleteUserDialogMessage;
+
+  /// No description provided for @deleteUserSuccessMessage.
+  ///
+  /// In fr, this message translates to:
+  /// **'{nom} a été supprimé.'**
+  String deleteUserSuccessMessage(Object nom);
+
+  /// No description provided for @deleteUserError.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible de supprimer cet utilisateur.'**
+  String get deleteUserError;
 }
 
 class _AppLocalizationsDelegate

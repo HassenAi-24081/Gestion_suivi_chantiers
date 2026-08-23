@@ -980,6 +980,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'No site supervisor available. Create a user with this role first.';
 
   @override
+  String get clientLabel => 'Client';
+
+  @override
+  String get selectClientPlaceholder => 'Select a client';
+
+  @override
   String get latitudeLabel => 'Latitude';
 
   @override
@@ -1329,6 +1335,89 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noValidatedExpenseYet => 'No validated expenses yet.';
 
   @override
+  String get addExpenseButton => 'Add expense';
+
+  @override
+  String get addExpenseIntro =>
+      'Enter the expense details. The amount will automatically be deducted from the site\'s budget.';
+
+  @override
+  String get expenseReasonLabel => 'Reason / Description';
+
+  @override
+  String get expenseReasonRequired => 'Please select a reason';
+
+  @override
+  String get expenseReasonOtherLabel => 'Specify the reason';
+
+  @override
+  String get expenseReasonOtherRequired => 'Please specify the reason';
+
+  @override
+  String get expenseCategoryMaterials => 'Purchase of construction materials';
+
+  @override
+  String get expenseCategoryLabor => 'Workers\' salaries';
+
+  @override
+  String get expenseCategoryEquipment => 'Equipment purchase';
+
+  @override
+  String get expenseCategoryTransport => 'Transportation costs';
+
+  @override
+  String get expenseCategoryOther => 'Other construction-related expenses';
+
+  @override
+  String get expenseAmountLabel => 'Amount (MRU)';
+
+  @override
+  String get expenseAmountRequired => 'Please enter the amount';
+
+  @override
+  String get expenseAmountInvalid => 'Invalid amount';
+
+  @override
+  String get expenseReceiptLabel => 'Proof of payment (optional)';
+
+  @override
+  String get expenseReceiptHint => 'Photo of the payment, invoice, or receipt';
+
+  @override
+  String get addReceiptButton => 'Add proof';
+
+  @override
+  String get changeReceiptButton => 'Change proof';
+
+  @override
+  String get removeReceiptButton => 'Remove proof';
+
+  @override
+  String get createExpenseButton => 'Save expense';
+
+  @override
+  String get expenseCreatedSuccess =>
+      'Expense saved, the budget has been updated.';
+
+  @override
+  String get expensesListTitle => 'Expenses';
+
+  @override
+  String get noExpenseYet => 'No expenses recorded yet.';
+
+  @override
+  String get expenseDetailTitle => 'Expense details';
+
+  @override
+  String get expenseDateLabel => 'Date';
+
+  @override
+  String get expenseReceiptSectionTitle => 'Proof';
+
+  @override
+  String get noReceiptProvided => 'No proof provided.';
+
+  @override
   String get loadAlertsError => 'Unable to load alerts.';
 
   @override
@@ -1457,4 +1546,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noPhotosForReport => 'No photos attached to this report.';
+
+  @override
+  String get deleteUserAction => 'Delete user';
+
+  @override
+  String deleteUserDialogTitle(Object nom) {
+    return 'Delete $nom?';
+  }
+
+  @override
+  String get deleteUserDialogMessage =>
+      'This action is permanent: the account and its access to the app will be removed.';
+
+  @override
+  String deleteUserSuccessMessage(Object nom) {
+    return '$nom has been deleted.';
+  }
+
+  @override
+  String get deleteUserError => 'Unable to delete this user.';
 }

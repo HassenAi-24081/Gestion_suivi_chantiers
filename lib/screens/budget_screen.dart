@@ -6,8 +6,11 @@ import '../l10n/app_localizations.dart';
 import '../models/chantier.dart';
 import '../models/chantier_indicateurs.dart';
 import '../models/depense.dart';
+import '../models/permissions.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_progress_bar.dart';
+import 'creer_depense_screen.dart';
+import 'depense_detail_screen.dart';
 
 class BudgetScreen extends StatefulWidget {
   final String chantierId;
@@ -26,7 +29,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Chantier? _chantier;
   ChantierIndicateurs? _indicateurs;
   Map<String, double> _repartition = {};
-  int _depensesEnAttente = 0;
+  List<Depense> _depenses = [];
 
   @override
   void initState() {
@@ -46,14 +49,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
           await ApiService.fetchRepartitionParCategorie(widget.chantierId);
       final depenses =
           await ApiService.fetchDepensesDuChantier(widget.chantierId);
-      final enAttente =
-          depenses.where((d) => d.statut == StatutDepense.enAttente).length;
       if (!mounted) return;
       setState(() {
         _chantier = chantier;
         _indicateurs = indicateurs;
         _repartition = repartition;
-        _depensesEnAttente = enAttente;
+        _depenses = depenses;
         _chargement = false;
       });
     } catch (e) {
@@ -64,6 +65,34 @@ class _BudgetScreenState extends State<BudgetScreen> {
         _chargement = false;
       });
     }
+  }
+
+  /// Ouvre le formulaire d'ajout de dépense (voir CreerDepenseScreen) et
+  /// recharge le budget au retour si une dépense a été créée — la nouvelle
+  /// dépense est validée immédiatement côté serveur, donc `_charger()`
+  /// récupère un `budgetRealise` déjà à jour, ce qui répercute
+  /// automatiquement la déduction sur le budget restant affiché ici.
+  Future<void> _ouvrirCreationDepense() async {
+    final cree = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CreerDepenseScreen(chantierId: widget.chantierId),
+      ),
+    );
+    if (cree == true) {
+      _charger();
+    }
+  }
+
+  Widget _boutonAjouterDepense() {
+    return GestureDetector(
+      onTap: _chargement ? null : _ouvrirCreationDepense,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+        child: Icon(LucideIcons.plus, size: 18, color: AppColors.primaryForeground),
+      ),
+    );
   }
 
   @override
@@ -110,6 +139,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (ApiService.utilisateurCourant.can(Permission.depensesCreer))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _boutonAjouterDepense(),
+                  ],
+                ),
+              ),
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(gradient: AppColors.brandGradient, borderRadius: BorderRadius.circular(AppRadius.xxxl)),
@@ -167,53 +206,26 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(ecart > 0 ? LucideIcons.trendingUp : LucideIcons.trendingDown,
-                                size: 16, color: ecart > 0 ? AppColors.destructive : AppColors.success),
-                            const SizedBox(width: 6),
-                            Text(t.gapLabel,
-                                style: AppTheme.sans(fontSize: 12, fontWeight: FontWeight.w600, color: ecart > 0 ? AppColors.destructive : AppColors.success)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text('${ecart > 0 ? '+' : ''}${fmt.format(ecart)}',
-                            style: AppTheme.display(fontSize: 17, fontWeight: FontWeight.w700)),
-                      ],
-                    ),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(ecart > 0 ? LucideIcons.trendingUp : LucideIcons.trendingDown,
+                          size: 16, color: ecart > 0 ? AppColors.destructive : AppColors.success),
+                      const SizedBox(width: 6),
+                      Text(t.gapLabel,
+                          style: AppTheme.sans(fontSize: 12, fontWeight: FontWeight.w600, color: ecart > 0 ? AppColors.destructive : AppColors.success)),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(LucideIcons.clock, size: 16, color: AppColors.warning),
-                            const SizedBox(width: 6),
-                            Text(t.pendingDataLabel, style: AppTheme.sans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.warning)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text('$_depensesEnAttente', style: AppTheme.display(fontSize: 17, fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Text('${ecart > 0 ? '+' : ''}${fmt.format(ecart)}',
+                      style: AppTheme.display(fontSize: 17, fontWeight: FontWeight.w700)),
+                ],
+              ),
             ),
             const SizedBox(height: 24),
             Text(t.breakdownByCategoryTitle.toUpperCase(),
@@ -226,13 +238,96 @@ class _BudgetScreenState extends State<BudgetScreen> {
               )
             else
               for (final e in repartition.entries) _categorieRow(e.key, e.value, budgetRealise, fmt),
+            const SizedBox(height: 24),
+            Text(t.expensesListTitle.toUpperCase(),
+                style: AppTheme.sans(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mutedForeground, letterSpacing: 1.0)),
+            const SizedBox(height: 12),
+            if (_depenses.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(t.noExpenseYet, style: AppTheme.sans(color: AppColors.mutedForeground, fontSize: 13)),
+              )
+            else
+              for (final d in _depenses) _depenseRow(context, d, fmt),
           ],
         ),
       );
     }
 
     if (widget.embedded) return content;
-    return Scaffold(backgroundColor: AppColors.canvas, appBar: AppBar(title: Text(t.budgetTabLabel)), body: content);
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: AppBar(
+        title: Text(t.budgetTabLabel),
+        actions: [
+          if (!_chargement &&
+              _erreur == null &&
+              ApiService.utilisateurCourant.can(Permission.depensesCreer))
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(child: _boutonAjouterDepense()),
+            ),
+        ],
+      ),
+      body: content,
+    );
+  }
+
+  Widget _depenseRow(BuildContext context, Depense depense, NumberFormat fmt) {
+    final langCode = Localizations.localeOf(context).languageCode;
+    final dateLocale = langCode == 'ar' ? 'ar' : (langCode == 'en' ? 'en_US' : 'fr_FR');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => DepenseDetailScreen(depense: depense)),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.xl), border: Border.all(color: AppColors.border)),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(color: AppColors.secondary, borderRadius: BorderRadius.circular(AppRadius.md)),
+                  child: Icon(
+                    depense.justificatif != null && depense.justificatif!.isNotEmpty
+                        ? LucideIcons.receipt
+                        : LucideIcons.wallet,
+                    size: 17,
+                    color: AppColors.brand,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(depense.categorie,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.sans(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text(DateFormat('d MMM yyyy', dateLocale).format(depense.date),
+                          style: AppTheme.sans(fontSize: 11.5, color: AppColors.mutedForeground)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(fmt.format(depense.montant), style: AppTheme.sans(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 4),
+                Icon(LucideIcons.chevronRight, size: 16, color: AppColors.mutedForeground),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _categorieRow(String categorie, double montant, double total, NumberFormat fmt) {

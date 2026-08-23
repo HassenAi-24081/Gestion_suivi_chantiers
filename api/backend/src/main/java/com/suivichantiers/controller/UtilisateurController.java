@@ -18,15 +18,15 @@ import java.util.List;
 /**
  * Deux niveaux d'accès distincts, à ne pas confondre :
  * <ul>
- *   <li>{@link #creer}/{@link #lister}/{@link #mettreAJour}/{@link #supprimer} —
- *   gestion des comptes (page "Utilisateurs"), réservée à l'Admin
- *   Entreprise et au Super Admin (ENTREPRISE_UTILISATEURS_GERER /
- *   UTILISATEURS_GERER_GLOBAL).</li>
- *   <li>{@link #listerEquipe} — annuaire en lecture seule, ouvert à tout
- *   rôle disposant de EQUIPE_CONSULTER (tous les rôles internes à
- *   l'entreprise), pour les écrans Planning/Tâches/Équipe qui doivent
- *   simplement résoudre un nom à partir d'un id sans pouvoir gérer les
- *   comptes.</li>
+ * <li>{@link #creer}/{@link #lister}/{@link #mettreAJour}/{@link #supprimer} —
+ * gestion des comptes (page "Utilisateurs"), réservée à l'Admin
+ * Entreprise et au Super Admin (ENTREPRISE_UTILISATEURS_GERER /
+ * UTILISATEURS_GERER_GLOBAL).</li>
+ * <li>{@link #listerEquipe} — annuaire en lecture seule, ouvert à tout
+ * rôle disposant de EQUIPE_CONSULTER (tous les rôles internes à
+ * l'entreprise), pour les écrans Planning/Tâches/Équipe qui doivent
+ * simplement résoudre un nom à partir d'un id sans pouvoir gérer les
+ * comptes.</li>
  * </ul>
  * Dans les deux cas, l'isolation multi-entreprise (chaque Admin Entreprise
  * ou membre d'équipe ne voit que les utilisateurs de sa propre entreprise)
@@ -63,7 +63,7 @@ public class UtilisateurController {
     /** "Modifier mes informations" — voir UtilisateurService#modifierMonProfil. */
     @PutMapping("/moi")
     public UtilisateurDto modifierMonProfil(@Valid @RequestBody ModifierProfilRequest request,
-                                             @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+            @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return utilisateurService.modifierMonProfil(utilisateur, request);
     }
 
@@ -100,21 +100,21 @@ public class UtilisateurController {
      * Admin) — DISTINCTE de POST /api/auth/register (AuthController), qui
      * reste l'auto-inscription publique. Cette route-ci :
      * <ul>
-     *   <li>exige d'être déjà authentifié avec la permission de gestion
-     *   des utilisateurs (jamais accessible anonymement) ;</li>
-     *   <li>ne renvoie que le profil créé, sans jeton JWT — la session de
-     *   l'appelant (l'Admin Entreprise) n'est donc jamais remplacée par
-     *   celle du nouvel utilisateur, contrairement à l'ancien comportement
-     *   qui réutilisait /auth/register depuis l'app mobile ;</li>
-     *   <li>génère elle-même un mot de passe temporaire sécurisé (voir
-     *   UtilisateurService#creer) et déclenche l'e-mail de bienvenue,
-     *   plutôt que d'accepter un mot de passe fourni par l'appelant.</li>
+     * <li>exige d'être déjà authentifié avec la permission de gestion
+     * des utilisateurs (jamais accessible anonymement) ;</li>
+     * <li>ne renvoie que le profil créé, sans jeton JWT — la session de
+     * l'appelant (l'Admin Entreprise) n'est donc jamais remplacée par
+     * celle du nouvel utilisateur, contrairement à l'ancien comportement
+     * qui réutilisait /auth/register depuis l'app mobile ;</li>
+     * <li>génère elle-même un mot de passe temporaire sécurisé (voir
+     * UtilisateurService#creer) et déclenche l'e-mail de bienvenue,
+     * plutôt que d'accepter un mot de passe fourni par l'appelant.</li>
      * </ul>
      */
     @PreAuthorize("hasAnyAuthority('ENTREPRISE_UTILISATEURS_GERER','UTILISATEURS_GERER_GLOBAL')")
     @PostMapping
     public ResponseEntity<UtilisateurDto> creer(@Valid @RequestBody UtilisateurRequest request,
-                                                 @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+            @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(utilisateurService.creer(request, utilisateur));
     }
@@ -122,15 +122,15 @@ public class UtilisateurController {
     @PreAuthorize("hasAnyAuthority('ENTREPRISE_UTILISATEURS_GERER','UTILISATEURS_GERER_GLOBAL')")
     @PutMapping("/{id}")
     public UtilisateurDto mettreAJour(@PathVariable Long id, @Valid @RequestBody UtilisateurRequest request,
-                                       @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+            @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         return utilisateurService.mettreAJour(id, request, utilisateur);
     }
 
     @PreAuthorize("hasAnyAuthority('ENTREPRISE_UTILISATEURS_GERER','UTILISATEURS_GERER_GLOBAL')")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> supprimer(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser utilisateur) {
+    public ResponseEntity<Void> supprimer(@PathVariable Long id,
+            @AuthenticationPrincipal AuthenticatedUser utilisateur) {
         utilisateurService.supprimer(id, utilisateur);
         return ResponseEntity.noContent().build();
     }
 }
-

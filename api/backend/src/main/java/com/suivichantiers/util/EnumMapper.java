@@ -18,7 +18,8 @@ public final class EnumMapper {
     // (frontend/lib/models/utilisateur.dart) doit être mis à jour en
     // conséquence pour rester synchronisé avec ce mapping.
     public static String roleToDart(RoleType role) {
-        if (role == null) return null;
+        if (role == null)
+            return null;
         return switch (role) {
             case SUPER_ADMIN -> "superAdmin";
             case ADMIN_ENTREPRISE -> "adminEntreprise";
@@ -30,7 +31,8 @@ public final class EnumMapper {
     }
 
     public static RoleType roleFromDart(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         return switch (value) {
             case "superAdmin" -> RoleType.SUPER_ADMIN;
             case "adminEntreprise", "direction" -> RoleType.ADMIN_ENTREPRISE;
@@ -44,7 +46,8 @@ public final class EnumMapper {
 
     // ---- ChantierStatut ----
     public static String chantierStatutToDart(ChantierStatut statut) {
-        if (statut == null) return null;
+        if (statut == null)
+            return null;
         return switch (statut) {
             case PLANIFIE -> "planifie";
             case EN_COURS -> "enCours";
@@ -54,7 +57,8 @@ public final class EnumMapper {
     }
 
     public static ChantierStatut chantierStatutFromDart(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         return switch (value) {
             case "planifie" -> ChantierStatut.PLANIFIE;
             case "enCours" -> ChantierStatut.EN_COURS;
@@ -66,7 +70,8 @@ public final class EnumMapper {
 
     // ---- TacheStatut ----
     public static String tacheStatutToDart(TacheStatut statut) {
-        if (statut == null) return null;
+        if (statut == null)
+            return null;
         return switch (statut) {
             case A_FAIRE -> "aFaire";
             case EN_COURS -> "enCours";
@@ -75,7 +80,8 @@ public final class EnumMapper {
     }
 
     public static TacheStatut tacheStatutFromDart(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         return switch (value) {
             case "aFaire" -> TacheStatut.A_FAIRE;
             case "enCours" -> TacheStatut.EN_COURS;
@@ -86,7 +92,8 @@ public final class EnumMapper {
 
     // ---- TachePriorite ----
     public static String tachePrioriteToDart(TachePriorite priorite) {
-        if (priorite == null) return null;
+        if (priorite == null)
+            return null;
         return switch (priorite) {
             case BASSE -> "basse";
             case NORMALE -> "normale";
@@ -96,7 +103,8 @@ public final class EnumMapper {
     }
 
     public static TachePriorite tachePrioriteFromDart(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         return switch (value) {
             case "basse" -> TachePriorite.BASSE;
             case "normale" -> TachePriorite.NORMALE;
@@ -108,7 +116,8 @@ public final class EnumMapper {
 
     // ---- StatutDepense ----
     public static String statutDepenseToDart(StatutDepense statut) {
-        if (statut == null) return null;
+        if (statut == null)
+            return null;
         return switch (statut) {
             case EN_ATTENTE -> "enAttente";
             case VALIDEE -> "validee";
@@ -117,7 +126,8 @@ public final class EnumMapper {
     }
 
     public static StatutDepense statutDepenseFromDart(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         return switch (value) {
             case "enAttente" -> StatutDepense.EN_ATTENTE;
             case "validee" -> StatutDepense.VALIDEE;
@@ -128,7 +138,8 @@ public final class EnumMapper {
 
     // ---- StatutSynchronisation ----
     public static String statutSyncToDart(StatutSynchronisation statut) {
-        if (statut == null) return null;
+        if (statut == null)
+            return null;
         return switch (statut) {
             case OFFLINE -> "offline";
             case SYNCING -> "syncing";
@@ -137,7 +148,8 @@ public final class EnumMapper {
     }
 
     public static StatutSynchronisation statutSyncFromDart(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         return switch (value) {
             case "offline" -> StatutSynchronisation.OFFLINE;
             case "syncing" -> StatutSynchronisation.SYNCING;
@@ -148,7 +160,8 @@ public final class EnumMapper {
 
     // ---- StatutValidationRapport ----
     public static String statutValidationToDart(StatutValidationRapport statut) {
-        if (statut == null) return null;
+        if (statut == null)
+            return null;
         return switch (statut) {
             case BROUILLON -> "brouillon";
             case EN_ATTENTE_VALIDATION -> "enAttenteValidation";
@@ -158,7 +171,8 @@ public final class EnumMapper {
     }
 
     public static StatutValidationRapport statutValidationFromDart(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         return switch (value) {
             case "brouillon" -> StatutValidationRapport.BROUILLON;
             case "enAttenteValidation" -> StatutValidationRapport.EN_ATTENTE_VALIDATION;
@@ -170,7 +184,8 @@ public final class EnumMapper {
 
     // ---- TypeAlerte ----
     public static String typeAlerteToDart(TypeAlerte type) {
-        if (type == null) return null;
+        if (type == null)
+            return null;
         return switch (type) {
             case RETARD -> "retard";
             case BUDGET -> "budget";
@@ -178,7 +193,8 @@ public final class EnumMapper {
     }
 
     public static TypeAlerte typeAlerteFromDart(String value) {
-        if (value == null) return null;
+        if (value == null)
+            return null;
         return switch (value) {
             case "retard" -> TypeAlerte.RETARD;
             case "budget" -> TypeAlerte.BUDGET;
@@ -188,7 +204,8 @@ public final class EnumMapper {
 
     // ---- Indicateur de santé (calculé, pas persisté — voir ChantierService) ----
     public static String indicateurToDart(Indicateur indicateur) {
-        if (indicateur == null) return null;
+        if (indicateur == null)
+            return null;
         return switch (indicateur) {
             case OK -> "ok";
             case VIGILANCE -> "vigilance";
@@ -196,14 +213,20 @@ public final class EnumMapper {
         };
     }
 
-    /** Indicateur de santé chantier — miroir de l'enum Dart `Indicateur` (theme/app_theme.dart). */
-    public enum Indicateur { OK, VIGILANCE, CRITIQUE }
+    /**
+     * Indicateur de santé chantier — miroir de l'enum Dart `Indicateur`
+     * (theme/app_theme.dart).
+     */
+    public enum Indicateur {
+        OK, VIGILANCE, CRITIQUE
+    }
 
     // ---- Libellés français (utilisés côté serveur pour les e-mails, ex.
     // EmailService#envoyerCreationCompteUtilisateur — le mobile a son
     // propre miroir dans lib/models/utilisateur.dart / permissions.dart) ----
     public static String roleLabelFr(RoleType role) {
-        if (role == null) return "";
+        if (role == null)
+            return "";
         return switch (role) {
             case SUPER_ADMIN -> "Super Admin";
             case ADMIN_ENTREPRISE -> "Admin Entreprise";
@@ -215,7 +238,8 @@ public final class EnumMapper {
     }
 
     public static String permissionLabelFr(Permission permission) {
-        if (permission == null) return "";
+        if (permission == null)
+            return "";
         return switch (permission) {
             case PLATEFORME_GERER -> "Gérer la plateforme";
             case ENTREPRISES_GERER -> "Gérer les entreprises";
@@ -232,9 +256,11 @@ public final class EnumMapper {
             case RAPPORTS_VALIDER -> "Valider les rapports journaliers";
             case DEPENSES_CREER -> "Enregistrer des dépenses";
             case DEPENSES_VALIDER -> "Valider les dépenses";
+            case BUDGET_CONSULTER -> "Consulter le budget";
             case PHOTOS_GERER -> "Ajouter et gérer les photos";
             case ALERTES_CONSULTER -> "Consulter les alertes";
             case EQUIPE_CONSULTER -> "Consulter l'annuaire de l'équipe";
+            default -> throw new IllegalArgumentException("Unexpected value: " + permission);
         };
     }
 

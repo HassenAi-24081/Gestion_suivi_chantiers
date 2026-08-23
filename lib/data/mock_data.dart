@@ -34,7 +34,7 @@ import 'session_service.dart';
 class ApiConfig {
   ApiConfig._();
 
-  static const String baseUrl = 'http://192.168.100.82:8081/api';
+  static const String baseUrl = 'http://10.129.121.95:8081/api';
 
   /// Access token JWT courant, de courte durée de vie — renseigné après
   /// [ApiService.login]/[ApiService.register], et renouvelé automatiquement
@@ -125,6 +125,11 @@ class ApiClient {
           {Map<String, String>? headers, Object? body}) =>
       _avecRafraichissement(
           () => http.patch(url, headers: _headersAJour(headers), body: body));
+
+  static Future<http.Response> delete(Uri url,
+          {Map<String, String>? headers, Object? body}) =>
+      _avecRafraichissement(
+          () => http.delete(url, headers: _headersAJour(headers), body: body));
 
   /// Recalcule l'en-tête `Authorization` à partir du jeton COURANT à
   /// chaque exécution effective de la requête (donc aussi lors du rejeu
@@ -443,6 +448,21 @@ class ApiService {
     );
     final body = _decodeBody(response) as Map<String, dynamic>;
     return Utilisateur.fromJson(body);
+  }
+
+  /// Écran "Fiche utilisateur" (Admin Entreprise / Super Admin) : supprime
+  /// définitivement un compte. Appelle `DELETE /api/utilisateurs/{id}`,
+  /// gardée par ENTREPRISE_UTILISATEURS_GERER/UTILISATEURS_GERER_GLOBAL et
+  /// par l'isolation multi-entreprise côté serveur (voir
+  /// UtilisateurService#supprimer / EntrepriseGuard) — un Admin Entreprise
+  /// ne peut donc supprimer que les utilisateurs de sa propre entreprise,
+  /// quoi que l'appelant transmette ici.
+  static Future<void> supprimerUtilisateur(String id) async {
+    final response = await ApiClient.delete(
+      Uri.parse('${ApiConfig.baseUrl}/utilisateurs/$id'),
+      headers: ApiConfig.headers,
+    );
+    _decodeBody(response);
   }
 
   /// Déconnexion : révoque le jeton de rafraîchissement côté serveur (pour
