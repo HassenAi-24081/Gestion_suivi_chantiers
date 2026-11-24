@@ -1,0 +1,10 @@
+# Configuration de génération des traductions (flutter gen-l10n, exécuté
+# automatiquement par `flutter pub get` / `flutter run` grâce à
+# `generate: true` dans pubspec.yaml). Voir lib/l10n/app_*.arb pour les
+# clés de traduction et lib/l10n/locale_controller.dart pour le
+# changement de langue depuis les paramètres de l'application.
+arb-dir: lib/l10n
+template-arb-file: app_fr.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false

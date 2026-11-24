@@ -1,0 +1,59 @@
+name: suivi_chantiers
+description: Application mobile de suivi des chantiers (UI uniquement — le backend Spring Boot sera branché plus tard).
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+  intl: ^0.20.2
+  supabase_flutter: ^2.5.0
+  firebase_core: ^4.11.0
+  firebase_storage: ^13.0.0
+  file_picker: ^8.1.2
+  url_launcher: ^6.3.1
+  image_picker: ^1.1.2
+
+  http: ^1.2.0
+
+  # --- Mode hors ligne & synchronisation (§10) ---
+  sqflite: ^2.3.3+1
+  path: ^1.9.0
+  path_provider: ^2.1.4
+  connectivity_plus: ^6.0.5
+  flutter_secure_storage: ^10.3.1
+  lucide_icons_flutter: ^3.1.15
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+  generate: true
+  assets:
+    - assets/icon/logo.jpeg
+
+# Configuration de flutter_launcher_icons (§ icône de l'application) :
+# régénère toutes les tailles Android (mipmap-*) et iOS (AppIcon.appiconset)
+# à partir d'une seule image source 1024x1024 — voir assets/icon/app_icon.jpeg.
+# Commande : flutter pub run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  image_path: "assets/icon/logo.jpeg"
+  min_sdk_android: 21
+  # Android 13+ (icônes adaptatives thématisées) : même image en avant-plan,
+  # sur un fond uni assorti au thème de l'app (voir splash_screen.dart).
+  adaptive_icon_background: "#0C1526"
+  adaptive_icon_foreground: "assets/icon/logo.jpeg"
+  remove_alpha_ios: true

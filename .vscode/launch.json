@@ -1,0 +1,25 @@
+
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "SuiviChantiersApplication",
+      "request": "launch",
+      "mainClass": "com.suivichantiers.SuiviChantiersApplication",
+      "projectName": "suivi-chantiers-api",
+      "cwd": "${workspaceFolder}/api/backend",
+      "env": {
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "587",
+        "SMTP_USERNAME": "hassenboba128@gmail.com",
+        "SMTP_PASSWORD": "dqjv mxht twsl gpar",
+        "MAIL_ENABLED": "true",
+        "MAIL_FROM": "hassenboba128@gmail.com"
+      }
+    }
+  ]
+}
+
+
+
