@@ -4,8 +4,8 @@ spring:
 
   datasource:
     url: jdbc:postgresql://localhost:5432/suivi_chantiers
-    username: ${DB_USERNAME:suivi_chantiers}
-    password: ${DB_PASSWORD:changeme}
+    username: ${DB_USERNAME:"DB_USERNAME"}
+    password: ${DB_PASSWORD:"DB_PASSWORD"}
 
   jpa:
     hibernate:
@@ -20,8 +20,8 @@ spring:
   mail:
     host: ${SMTP_HOST:smtp.gmail.com}
     port: ${SMTP_PORT:587}
-    username: ${SMTP_USERNAME:hassenboba128@gmail.com}
-    password: ${SMTP_PASSWORD:hojv tfgh hhyn taxd}
+    username: ${SMTP_USERNAME:"SMTP_USERNAME"}
+    password: ${SMTP_PASSWORD:"SMTP_PASSWORD"}
     properties:
       mail:
         smtp:
@@ -51,4 +51,4 @@ jwt:
 # JavaMailEntrepriseCredentialsNotifier, qui prennent le relais.
 mail:
   enabled: ${MAIL_ENABLED:true}
-  from: ${MAIL_FROM:hassenboba128@gmail.com}
+  from: ${MAIL_FROM:"SMTP_USERNAME"}

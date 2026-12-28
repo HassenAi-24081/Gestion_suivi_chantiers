@@ -23,8 +23,8 @@ final navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
-    url: 'https://zccluycmjacwymrpqdek.supabase.co',
-    publishableKey: 'sb_publishable_LGVem6UgYVFPUNE6laPiiQ_zqRHGkDw',
+    url: 'https://myproject.supabase.co',
+    publishableKey: 'mykeyproject',
   );
 
   await initializeDateFormatting('fr_FR');

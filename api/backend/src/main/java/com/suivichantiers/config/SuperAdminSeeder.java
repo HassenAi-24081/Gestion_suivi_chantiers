@@ -27,8 +27,8 @@ import org.springframework.stereotype.Component;
 @Order(2)
 public class SuperAdminSeeder implements CommandLineRunner {
 
-    private static final String EMAIL_DEFAUT = "24081@supnum.mr";
-    private static final String MOT_DE_PASSE_DEFAUT = "12345678";
+    private static final String EMAIL_DEFAUT = "admin@ex.com";
+    private static final String MOT_DE_PASSE_DEFAUT = "Admin123";
 
     private final UtilisateurRepository utilisateurRepository;
     private final RoleRepository roleRepository;
